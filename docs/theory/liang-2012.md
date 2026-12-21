@@ -96,28 +96,49 @@ candidates. Report the unmodified eigenvalues.
 |---|---:|---:|---:|---:|---:|
 | CC | 14 | 0.2283 | 0.5209 | 2.2219 | 2.2219 |
 | CC | 28 | 0.2259 | 0.5166 | 2.2185 | 2.2185 |
+| CC | 56 | 0.2253 | 0.5156 | 2.2177 | 2.2177 |
 | ET | 14 | 0.4297 | 0.5649 | 1.9820 | 2.0523 |
 | ET | 28 | 0.4263 | 0.5605 | 1.9791 | 2.0482 |
+| ET | 56 | 0.4255 | 0.5594 | 1.9784 | 2.0472 |
 
-The CSV gives αL minus Table 2. At 14 sections A/B agree within 0.01.
-CC C/D both differ by +0.042, ET C by −0.098 and ET D by +0.042.
-The ET C/D ordering differs from Table 2. ET C has the weakest template
-overlap (0.62), so its identification is less certain. Doubling N changes
-each threshold by less than 0.005 and leaves these discrepancies unresolved.
-The regression checks bound the observed C/D deviations at 0.05 (0.10 for
-ET C). These bounds track the discrepancy and exceed the paper's precision.
+| Hole | N | δL: A | B | C | D |
+|---|---:|---:|---:|---:|---:|
+| CC | 14 | −6.6310 | −0.5184 | 9.4769 | 9.4769 |
+| CC | 28 | −6.6284 | −0.5164 | 9.4727 | 9.4727 |
+| CC | 56 | −6.6277 | −0.5159 | 9.4716 | 9.4716 |
+| ET | 14 | −4.5769 | −0.0517 | 8.1248 | 9.2289 |
+| ET | 28 | −4.5742 | −0.0498 | 8.1209 | 9.2248 |
+| ET | 56 | −4.5736 | −0.0494 | 8.1199 | 9.2238 |
+
+For all 70 μm modes and both sweep lengths, the changes in δL and αL shrink
+with each doubling of N. From 14 to 56 sections αL changes by less than
+0.01, one unit in the last digit of Table 2.
+
+The CSV gives αL minus Table 2. At 14 sections, the grid the paper reports,
+A/B agree within 0.01. On finer grids ET B moves to 0.011 below the table.
+
+**C/D are not reproduced.** At 14 sections CC C/D both differ by +0.042, ET C
+by −0.098 and ET D by +0.042. At 56 sections the differences are +0.038,
+−0.102 and +0.037. The regression checks that they stay larger than 0.01.
+
+The ET C/D ordering also differs from Table 2. Exchanging the two labels
+would leave differences of about −0.03 for both, so a labeling or convention
+difference is possible. Here C is the lower-frequency branch, following the
+[2011 paper's](https://arxiv.org/pdf/1107.1772) ascending-frequency labels.
+The 2012 paper's own definition has not been checked because its text was
+not accessible. ET C also has the weakest template overlap (0.62).
 
 For the Fig. 5 sweep, match A and B at 150 and 500 μm by largest absolute
 normalized complex overlap with the preceding field on the same fractional
 grid. Overlaps exceed 0.97. At N = 28 the ET A/B thresholds change from
 0.4263/0.5605 to 0.3099/0.2366 and then 0.6598/0.0930. The reversal occurs
-between the first two samples on both grids.
+between the first two samples on all three grids.
 
 For Eqs. 28–29 let F contain all cell averages, E = Σ|F|² and S be the
 sum of squared outgoing face amplitudes. Dividing the power terms by
 twice the integrated intensity and multiplying by L gives lateral loss
 NS/(2E) and radiation loss −L Im⟨F,C_rad F⟩/E. The CSV balance subtracts
-both from αL before rounding. Its magnitude was below 10⁻¹² on both grids.
+both from αL before rounding. Its magnitude was below 10⁻¹² on all grids.
 For ET A at 70 μm, the two contributions change from 0.2450 and 0.1846
-to 0.2420 and 0.1843. At 500 μm they are 0.0061 and 0.6537 on the finer
-grid. The small balance measures discrete conservation, not grid accuracy.
+at N = 14 to 0.2413 and 0.1842 at N = 56. At 500 μm they are 0.0061 and
+0.6537 on the finest grid. The small balance measures discrete conservation, not grid accuracy.
