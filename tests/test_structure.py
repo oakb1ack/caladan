@@ -28,7 +28,7 @@ class StructureTests(unittest.TestCase):
             self.lattice, [self.patterned(), self.patterned(self.period / 4)]
         )
         self.assertAlmostEqual(s.epsilon_fourier(0, 0, 0), 4 - 3 * math.pi / 16)
-        # At radius a/4, J1(pi/2) = 0.5668240889058739.
+        # Reference: At radius a/4, J1(pi/2) = 0.5668240889058739.
         first = -0.75 * 0.5668240889058739
         self.assertAlmostEqual(s.epsilon_fourier(0, 1, 0), first, places=13)
         self.assertAlmostEqual(s.epsilon_fourier(1, 1, 0), -1j * first, places=13)
@@ -68,7 +68,7 @@ class StructureTests(unittest.TestCase):
 
     def test_nearest_copy_several_cells_away(self):
         lattice = cal.Lattice((1, 0), (5, 0.25))
-        # a2 - 5*a1 is the shortest period. Touching copies are allowed.
+        # Why: a2 - 5*a1 is the shortest period. Touching copies are allowed.
         tangent = cal.Circle(0.125, self.air)
         cal.Structure(lattice, [cal.Layer(self.host, 0.2, pattern=tangent)])
         overlap = cal.Circle(0.126, self.air)
@@ -83,7 +83,7 @@ class StructureTests(unittest.TestCase):
             structure.epsilon_fourier(-1, 0, 0)
 
     def test_liang_vertical_profile(self):
-        # Liang (2011), Fig. 1, Table I and Eq. 11, air fraction 0.16.
+        # Reference: Liang (2011), Fig. 1, Table I and Eq. 11, air fraction 0.16.
         a = 295e-9
         gaas = cal.Material("GaAs", 3.57)
         hole = cal.Circle(a * math.sqrt(0.16 / math.pi), self.air)

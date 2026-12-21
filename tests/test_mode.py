@@ -25,7 +25,6 @@ class ModeTests(unittest.TestCase):
         k = math.tau / self.wavelength
         h = math.sqrt(4 * k * k - mode.beta**2)
         decay = math.sqrt(mode.beta**2 - k * k)
-        # Even slab dispersion, first branch only.
         self.assertLess(h * self.width / 2, math.pi / 2)
         self.assertAlmostEqual(h * math.tan(h * self.width / 2) / decay, 1, delta=1e-11)
 
@@ -55,11 +54,11 @@ class ModeTests(unittest.TestCase):
     def test_liang_profile(self):
         guide = self.liang_guide()
         a = 295e-9
-        # Independent transfer-matrix Bragg root, rounded to ten decimals.
+        # Reference: Independent transfer-matrix Bragg root, rounded to ten decimals.
         mode = cal.solve_te(guide, a / 0.2969443003)
         self.assertAlmostEqual(mode.beta * a / math.tau, 1, delta=3e-10)
 
-        # Work in periods so quadrature resolves the submicron tails.
+        # Why: Work in periods so quadrature resolves the submicron tails.
         def field(x):
             return math.sqrt(a) * mode.field(x * a)
 
@@ -71,7 +70,7 @@ class ModeTests(unittest.TestCase):
         self.assertGreater(field(0), field(-1))
         self.assertGreater(field(0.9), field(1.9))
         for x in edges:
-            # Extrapolate independently from each side of the interface.
+
             def limits(h, x=x):
                 f, g, r = (field(x + j * h) for j in (1, 2, 3))
                 return 3 * f - 3 * g + r, (-5 * f + 8 * g - 3 * r) / (2 * h)

@@ -67,7 +67,6 @@ def solve_bragg(structure: Structure) -> BraggReference:
         raise ValueError("Bragg reference requires a square lattice")
     target = math.tau / a
     k = _solve(structure, target=target)
-    # Recompute beta at fixed frequency for an independent residual.
     mode, overlaps = _solve(structure, fixed_k=k)
     films = list(zip(structure.layers, overlaps[1:-1], strict=True))
     active = sum(f for layer, f in films if layer.active)
@@ -92,10 +91,9 @@ def _solve(structure: Structure, *, fixed_k=None, target=None):
     if peak <= cutoff:
         raise ValueError("no bound TE mode")
 
-    # At fixed beta, k = beta / sqrt(s) is largest at cutoff.
+    # Why: At fixed beta, k = beta / sqrt(s) is largest at cutoff.
     k = fixed_k if fixed_k is not None else target / math.sqrt(cutoff)
-    # Split long films to keep each exact segment below its first sine
-    # pole and avoid large hyperbolic factors throughout the root bracket.
+    # Why: Short segments avoid sine poles and hyperbolic overflow.
     nodes = [0.0]
     eps = []
     ends = [0]
@@ -110,8 +108,7 @@ def _solve(structure: Structure, *, fixed_k=None, target=None):
     widths = [b - a for a, b in zip(nodes[:-1], nodes[1:], strict=True)]
 
     def matching(s: float):
-        # s = (beta/k)^2. Sum outward slopes at each node. A zero
-        # eigenvalue enforces slope continuity, including decaying tails.
+        # Why: A zero eigenvalue enforces slope continuity for s = (beta/k)^2.
         k = fixed_k if fixed_k is not None else target / math.sqrt(s)
         diagonal = [math.sqrt(s - lower)]
         off = []
@@ -123,8 +120,7 @@ def _solve(structure: Structure, *, fixed_k=None, target=None):
         diagonal[-1] += math.sqrt(s - upper)
         return eigh_tridiagonal(diagonal, off, select="i", select_range=(0, 0))
 
-    # Negative off-diagonals give the lowest eigenvector one sign.
-    # Its eigenvalue increases with s and crosses zero last.
+    # Why: The lowest eigenvector has one sign and its eigenvalue crosses zero last.
     def residual(s: float) -> float:
         return float(matching(s)[0][0])
 

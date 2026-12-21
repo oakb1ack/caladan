@@ -9,7 +9,6 @@ import caladan as cal
 
 class TriangleTests(unittest.TestCase):
     def test_translated_harmonics_against_area_quadrature(self):
-        # Integrate vertical slices in units of the period, including a cell wrap.
         a = 295e-9
         air = cal.Material("air", 1)
         host = cal.Material("GaAs", 3.57)

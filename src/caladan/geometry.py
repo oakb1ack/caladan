@@ -102,7 +102,6 @@ class Lattice:
         return -k * self.a1[1], k * self.a1[0]
 
     def _reduced_basis(self) -> tuple[Vector, Vector]:
-        # Gauss reduction finds the nearest copy even for a skew basis.
         u, v = sorted((self.a1, self.a2), key=lambda a: math.hypot(*a))
         while True:
             length = math.hypot(*u)
@@ -147,28 +146,24 @@ class _Triangle:
 
     def _overlaps(self, u: Vector, v: Vector) -> bool:
         width, offset = self._shape()
-        # The diameter is at most twice the minimum width. If the nearest
-        # copy is clear, only shifts shorter than 2|u| can overlap. In a
-        # reduced basis the perpendicular spacing is at least sqrt(3)|u|/2.
+        # Why: Diameter ≤ twice the minimum width and row spacing ≥ √3|u|/2 bound the search.
         for j in range(3):
             for i in range(1 if j == 0 else -2, 3):
                 x = (i * u[0] + j * v[0]) / width
                 y = (i * u[1] + j * v[1] - x * offset) / self.side
-                # In unit triangle coordinates the difference set is a hexagon.
+                # Why: In unit triangle coordinates the difference set is a hexagon.
                 if max(abs(x), abs(y), abs(x + y)) < 1:
                     return True
         return False
 
     def _integral(self, gx: float, gy: float) -> complex:
-        # Project the centroid-relative vertices onto G. Integrating the
-        # exponential over the simplex gives its second divided difference.
         width, offset = self._shape()
         area = width * self.side / 2
         p, q = gx * width + gy * offset, gy * self.side
         lo, mid, hi = sorted((0.0, p, q))
         span = hi - lo
         if span < 1e-5:
-            # Centroid removes the linear term. Remainder is O(span³).
+            # Why: Centroid removes the linear term. Remainder is O(span³).
             return area * (1 - (p * p + q * q - p * q) / 36)
 
         def edge(a, b):

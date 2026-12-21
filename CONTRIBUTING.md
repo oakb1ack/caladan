@@ -32,6 +32,7 @@ For example, a centered circular hole can hide a sign error in a Fourier phase. 
 ```sh
 ruff format --check .
 ruff check .
+python tools/lint.py
 python -m unittest discover -s tests -v
 python examples/circular_hole.py
 ```
@@ -41,3 +42,9 @@ Use `ruff format .` to apply formatting and inspect the diff. Add a single entry
 Open a pull request targeting `main`. Include enough information for a reviewer to reproduce the result. Call out any untested cases. Incomplete verification or unexplained changes can delay review. Resolve review conversations and wait for the required **PR checks** before merging.
 
 For solver changes, follow the [numerical validation requirements](docs/theory/conventions.md#evidence-required-for-numerical-changes).
+
+## Python comments
+
+Prefer names and tests over narration, change history, and workaround notes. Keep public API docstrings. Reserve `# Why: ...` for non-obvious constraints and `# Reference: ...` for sources of formulas or reference values. Use specific Ruff suppressions only when necessary.
+
+The project lint command also checks that reducing a sheared square basis leaves at most half a lattice step of projection onto the shortest vector. Ruff alone cannot verify this numerical property.
