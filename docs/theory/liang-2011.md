@@ -1,6 +1,6 @@
 # Infinite periodic PCSELs
 
-[Liang et al., 2011, arXiv:1107.1772v1](https://arxiv.org/pdf/1107.1772) supplies the equation numbering and figures below. The [v0.1.0 milestone](https://github.com/oakb1ack/caladan/milestone/1) targets the paper's CWT predictions. Only the circular-hole Fourier inputs are available today.
+[Liang et al., 2011, arXiv:1107.1772v1](https://arxiv.org/pdf/1107.1772) supplies the equation numbering and figures below. The [v0.1.0 milestone](https://github.com/oakb1ack/caladan/milestone/1) targets the paper's CWT predictions. Fourier inputs are available for all three hole shapes in Fig. 2(b).
 
 ## Reference device
 

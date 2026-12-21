@@ -1,6 +1,26 @@
 """Periodic optical structures for PCSEL modeling."""
 
-from .geometry import Circle, Lattice, Layer, Material, Structure
+from .geometry import (
+    Circle,
+    EquilateralTriangle,
+    Lattice,
+    Layer,
+    Material,
+    RightIsoscelesTriangle,
+    Structure,
+    liang_indices,
+)
 from .mode import TEMode, solve_te
 
-__all__ = ["Circle", "Lattice", "Layer", "Material", "Structure", "TEMode", "solve_te"]
+__all__ = [
+    "Circle",
+    "EquilateralTriangle",
+    "RightIsoscelesTriangle",
+    "Lattice",
+    "Layer",
+    "Material",
+    "Structure",
+    "TEMode",
+    "liang_indices",
+    "solve_te",
+]

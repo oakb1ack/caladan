@@ -13,6 +13,11 @@ from scipy.special import j1
 Vector = tuple[float, float]
 
 
+def liang_indices(m: int, n: int) -> tuple[int, int]:
+    """Convert harmonic indices between Caladan and Liang Eq. 12 in either direction."""
+    return -index(m), -index(n)
+
+
 def _positive(value: float, name: str) -> None:
     if not math.isfinite(value) or value <= 0:
         raise ValueError(f"{name} must be positive and finite")
@@ -96,7 +101,7 @@ class Lattice:
         k = math.tau / self._det
         return -k * self.a1[1], k * self.a1[0]
 
-    def _shortest_period(self) -> float:
+    def _reduced_basis(self) -> tuple[Vector, Vector]:
         # Gauss reduction finds the nearest copy even for a skew basis.
         u, v = sorted((self.a1, self.a2), key=lambda a: math.hypot(*a))
         while True:
@@ -109,7 +114,7 @@ class Lattice:
             q = round(projection)
             reduced = (v[0] - q * u[0], v[1] - q * u[1])
             if math.hypot(*reduced) >= length:
-                return length
+                return u, v
             u, v = reduced, u
 
 
@@ -129,21 +134,87 @@ class Circle:
 
 
 @dataclass(frozen=True, slots=True)
+class _Triangle:
+    side: float
+    material: Material
+    center: Vector = (0.0, 0.0)
+
+    def __post_init__(self) -> None:
+        _positive(self.side, "side")
+        if not isinstance(self.material, Material):
+            raise TypeError("material must be a Material")
+        object.__setattr__(self, "center", _vector(self.center))
+
+    def _overlaps(self, u: Vector, v: Vector) -> bool:
+        width, offset = self._shape()
+        # The diameter is at most twice the minimum width. If the nearest
+        # copy is clear, only shifts shorter than 2|u| can overlap. In a
+        # reduced basis the perpendicular spacing is at least sqrt(3)|u|/2.
+        for j in range(3):
+            for i in range(1 if j == 0 else -2, 3):
+                x = (i * u[0] + j * v[0]) / width
+                y = (i * u[1] + j * v[1] - x * offset) / self.side
+                # In unit triangle coordinates the difference set is a hexagon.
+                if max(abs(x), abs(y), abs(x + y)) < 1:
+                    return True
+        return False
+
+    def _integral(self, gx: float, gy: float) -> complex:
+        # Project the centroid-relative vertices onto G. Integrating the
+        # exponential over the simplex gives its second divided difference.
+        width, offset = self._shape()
+        area = width * self.side / 2
+        p, q = gx * width + gy * offset, gy * self.side
+        lo, mid, hi = sorted((0.0, p, q))
+        span = hi - lo
+        if span < 1e-5:
+            # Centroid removes the linear term. Remainder is O(span³).
+            return area * (1 - (p * p + q * q - p * q) / 36)
+
+        def edge(a, b):
+            x = (b - a) / 2
+            sinc = math.sin(x) / x if x else 1.0
+            return cmath.rect(sinc, (p + q) / 3 - (a + b) / 2)
+
+        return area * 2j * (edge(mid, hi) - edge(lo, mid)) / span
+
+
+class EquilateralTriangle(_Triangle):
+    """Equilateral inclusion pointing along +x, centered at its centroid (m)."""
+
+    __slots__ = ()
+
+    def _shape(self) -> Vector:
+        return self.side * math.sqrt(3) / 2, self.side / 2
+
+
+class RightIsoscelesTriangle(_Triangle):
+    """Leg length in metres, centroid center, legs extending along +x and +y."""
+
+    __slots__ = ()
+
+    def _shape(self) -> Vector:
+        return self.side, 0.0
+
+
+@dataclass(frozen=True, slots=True)
 class Layer:
     """Finite layer with optional pattern and gain-region designation."""
 
     material: Material
     thickness: float
     _: KW_ONLY
-    pattern: Circle | None = None
+    pattern: Circle | EquilateralTriangle | RightIsoscelesTriangle | None = None
     active: bool = False
 
     def __post_init__(self) -> None:
         _positive(self.thickness, "thickness")
         if not isinstance(self.material, Material):
             raise TypeError("material must be a Material")
-        if self.pattern is not None and not isinstance(self.pattern, Circle):
-            raise TypeError("pattern must be a Circle or None")
+        if self.pattern is not None and not isinstance(
+            self.pattern, (Circle, EquilateralTriangle, RightIsoscelesTriangle)
+        ):
+            raise TypeError("pattern must be a circle, triangle or None")
         if not isinstance(self.active, bool):
             raise TypeError("active must be a boolean")
 
@@ -174,12 +245,16 @@ class Structure:
         stack = tuple(layers)
         if not stack:
             raise ValueError("at least one layer is required")
-        spacing = lattice._shortest_period()
+        u, v = lattice._reduced_basis()
         for layer in stack:
             if not isinstance(layer, Layer):
                 raise TypeError("each layer must be a Layer")
-            if layer.pattern is not None and 2 * layer.pattern.radius > spacing:
+            if isinstance(
+                layer.pattern, Circle
+            ) and 2 * layer.pattern.radius > math.hypot(*u):
                 raise ValueError("circle overlaps a periodic copy")
+            if isinstance(layer.pattern, _Triangle) and layer.pattern._overlaps(u, v):
+                raise ValueError("triangle overlaps a periodic copy")
         object.__setattr__(self, "lattice", lattice)
         object.__setattr__(self, "_layers", stack)
 
@@ -218,15 +293,18 @@ class Structure:
         film = self._layers[layer]
         background = film.material.epsilon
         value = background if m == n == 0 else 0j
-        circle = film.pattern
-        if circle is None:
+        hole = film.pattern
+        if hole is None:
             return value
 
         b1, b2 = self.lattice.b1, self.lattice.b2
         gx, gy = m * b1[0] + n * b2[0], m * b1[1] + n * b2[1]
-        x = circle.radius * math.hypot(gx, gy)
-        form = 1.0 if x == 0 else 2 * float(j1(x)) / x
-        fill = math.pi * circle.radius**2 / self.lattice.area
-        phase = -(gx * circle.center[0] + gy * circle.center[1])
-        contrast = circle.material.epsilon - background
-        return value + contrast * cmath.rect(fill * form, phase)
+        if isinstance(hole, Circle):
+            x = hole.radius * math.hypot(gx, gy)
+            form = 1.0 if x == 0 else 2 * float(j1(x)) / x
+            integral = math.pi * hole.radius**2 * form
+        else:
+            integral = hole._integral(gx, gy)
+        phase = -(gx * hole.center[0] + gy * hole.center[1])
+        contrast = hole.material.epsilon - background
+        return value + contrast * (integral / self.lattice.area) * cmath.exp(1j * phase)

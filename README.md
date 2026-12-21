@@ -20,9 +20,34 @@ The [example](examples/circular_hole.py) prints the cell average and two higher 
 - A structure shares one in-plane lattice across all layers, following [Legume](https://legume.readthedocs.io/en/latest/generated/legume.PhotCryst.html) and [S4](https://web.stanford.edu/group/fan/S4/python_api.html). Layers are indexed from zero, bottom to top.
 - Pass optional `lower` and `upper` materials to `Structure` for semi-infinite claddings. They have no layer indices. `structure.epsilon_at(z)` returns the in-plane average relative permittivity at height z in metres. The first finite layer starts at zero. Each interface belongs to the medium above it. Sampling an unspecified exterior raises `ValueError`.
 - Use metres for all lengths. Construct a lattice with `Lattice.square(period)`, `Lattice.rectangular(a, b)`, `Lattice.triangular(period)` or two Cartesian vectors `Lattice(a1, a2)`.
-- Each layer is uniform or has one circular inclusion per cell. As in [Meep](https://meep.readthedocs.io/en/latest/Python_User_Interface/), geometry carries its material and center. The center defaults to the origin. Periodic copies may touch but cannot overlap.
+- Each layer is uniform or has one circular or triangular inclusion per cell. As in [Meep](https://meep.readthedocs.io/en/latest/Python_User_Interface/), geometry carries its material and center. The center defaults to the origin. Periodic copies may touch but cannot overlap.
 - Materials are nonmagnetic with constant real or complex index and relative permittivity ε = n². With time dependence exp(−iωt), positive imaginary index denotes attenuation. The optional `active=True` flag only labels a layer.
 - `structure.epsilon_fourier(layer, m, n)` returns the cell average of ε(r) exp(−iG·r), where G = m b₁ + n b₂ and aᵢ·bⱼ = 2πδᵢⱼ. For a centered disk of radius R, the nonzero harmonics equal the permittivity contrast times the disk area fraction times 2J₁(|G|R)/(|G|R).
+
+### Triangular holes and Liang indices
+
+Following [Liang 2011, Fig. 2(b)](https://arxiv.org/pdf/1107.1772),
+`EquilateralTriangle(side, material, center)` points toward +x with a
+vertical left edge. `RightIsoscelesTriangle(side, material, center)` has
+its right angle at the lower left and legs of length `side` along +x and
++y. Both use the centroid as `center`, defaulting to (0, 0) metres.
+For area fraction f and cell area A, use side lengths √(4fA/√3) and
+√(2fA), respectively.
+
+```python
+import math
+import caladan as cal
+
+a = 295e-9
+air = cal.Material("air", 1)
+hole = cal.RightIsoscelesTriangle(a * math.sqrt(2 * 0.16), air, (a / 4, 0))
+film = cal.Layer(cal.Material("GaAs", 3.57), 0.4 * a, pattern=hole)
+guide = cal.Structure(cal.Lattice.square(a), [film])
+xi = guide.epsilon_fourier(0, *cal.liang_indices(1, 0))
+```
+
+Liang Eq. 12 uses the opposite exponential sign. `liang_indices(m, n)`
+returns (−m, −n) in either direction, including for complex materials.
 
 ## Fundamental TE mode
 
