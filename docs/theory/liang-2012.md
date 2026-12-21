@@ -44,7 +44,7 @@ For mode A, expect an azimuthally polarized ring for CC and a single, nearly y-p
 
 ## Scope for Caladan
 
-The [current library](../../README.md) supports both geometries and the finite eigenproblem. Vector far fields remain separate work. Reconcile the paper’s positive gain parameter (§2) with Caladan’s positive imaginary index for attenuation before introducing complex materials. The active flag only labels a layer. Linear threshold ordering predicts onset under the model assumptions and cannot establish above-threshold stability, current threshold or absolute output power.
+The [current library](../../README.md) supports both geometries, the finite eigenproblem and [vector far fields](#vector-far-fields). Reconcile the paper’s positive gain parameter (§2) with Caladan’s positive imaginary index for attenuation before introducing complex materials. The active flag only labels a layer. Linear threshold ordering predicts onset under the model assumptions and cannot establish above-threshold stability, current threshold or absolute output power.
 
 The [finite-cavity milestone](https://github.com/oakb1ack/caladan/milestone/2) tracks the [open-edge discretization](https://github.com/oakb1ack/caladan/issues/14), [threshold and power checks](https://github.com/oakb1ack/caladan/issues/15) and [vector beam reconstruction](https://github.com/oakb1ack/caladan/issues/16).
 
@@ -142,3 +142,70 @@ both from αL before rounding. Its magnitude was below 10⁻¹² on all grids.
 For ET A at 70 μm, the two contributions change from 0.2450 and 0.1846
 at N = 14 to 0.2413 and 0.1842 at N = 56. At 500 μm they are 0.0061 and
 0.6537 on the finest grid. The small balance measures discrete conservation, not grid accuracy.
+
+## Vector far fields
+
+Run `OPENBLAS_NUM_THREADS=1 python examples/beam.py` for mode A of both
+shapes at 70 μm. `python examples/beam.py CC` or `ET` writes the two
+normalized component intensities on a ±2° grid.
+
+### Model
+
+The publisher PDF was inaccessible. These equations follow Y. Liang's
+[dissertation](https://repository.kulib.kyoto-u.ac.jp/server/api/core/bitstreams/afc11b0d-8eba-4c24-ab85-b616c19b5d45/content)
+(Kyoto University, 2013), Eqs. 3.20a–3.20b and 4.24–4.26 and Fig. 4.3,
+which restate this work. Conjugated to exp(−iωt), the emitted field at the
+upper face d of the patterned film is
+
+- Ex = k₀² I (ε(0,−1) Ry + ε(0,1) Sy)
+- Ey = k₀² I (ε(−1,0) Rx + ε(1,0) Sx)
+
+with I = ∫ i exp(iq(d−z))/(2q) Θ(z) dz over the patterned film, q = k₀√ε̄
+and ε(m,n) the public Fourier coefficient. `solve_coupling` stores this map
+as `waves`. Each component is then transformed over the aperture,
+F(θx,θy) = (cos θx + cos θy − 1) ∫∫ E(x,y) exp[−ik₀(x tan θx + y tan θy)] dx dy,
+using the exact integral over every cell of the finite solution. The
+intensity |Fx|² + |Fy|² and both components share one scale that makes its
+largest sampled value one.
+
+The formula keeps k₀ tan θ as published. A plane wave at projected angles
+has a smaller in-plane wavenumber, by a relative amount of about θ²/2, or
+0.02% at 1°. The angles describe propagation in the medium of the outer
+cladding model and no interface refraction or reflection is applied.
+
+### Checks
+
+- In the outgoing approximation the loss in the radiation matrix equals the
+  emitted power, −Im(v†C_rad v) = (q/β₀)|`waves` v|². The test checks this
+  to 10⁻⁹ on an off-center triangle, and the amplitudes against adaptive
+  quadrature to 10⁻¹⁰.
+- A uniform aperture reproduces the sinc² half width to 2 × 10⁻⁴.
+- CC mode A has an on-axis intensity below 10⁻¹⁰ of its ring maximum and
+  more than 90% of its power in the azimuthal component.
+- ET mode A is a single lobe, y-polarized on the θy = 0 cut, peaking at
+  θx ≈ −0.3°. The on-axis intensity is 0.785 of the peak. A weaker pair of
+  x-polarized lobes above and below leaves 74.6% of the sampled power in
+  the y component.
+
+Both patterns agree by eye with Fig. 4.3, including the two x-polarized
+lobes of ET. The figure was not digitized.
+
+### Divergence and refinement
+
+Divergence here is the full width between the outermost half-maximum points
+of the total intensity on the θy = 0 and θx = 0 cuts, relative to the
+largest intensity on the whole grid. For a ring this is its outer diameter.
+The paper reports roughly 1° and does not state a definition. The CC ring
+peaks are 1.12° apart. A second-moment width is unsuitable because the
+abrupt aperture edges give tails for which it grows with the window.
+
+| N | Samples per axis | CC width | ET θx width | ET θy width |
+|---:|---:|---:|---:|---:|
+| 14 | 401 | 1.70013° | 1.19237° | 1.25261° |
+| 28 | 401 | 1.69995° | 1.20372° | 1.25718° |
+| 56 | 101 | 1.70024° | 1.20713° | 1.25834° |
+| 56 | 201 | 1.70009° | 1.20663° | 1.25833° |
+| 56 | 401 | 1.69991° | 1.20645° | 1.25833° |
+
+Changes with N shrink on each doubling. Angle refinement changes widths by
+less than 0.1%, limited by linear interpolation of the crossings.

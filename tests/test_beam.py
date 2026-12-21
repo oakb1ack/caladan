@@ -1,0 +1,250 @@
+import math
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+from scipy.constants import c
+from scipy.integrate import quad
+
+import caladan as cal
+
+sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
+
+from finite import structure
+
+LENGTH = 70e-6
+
+
+def guide():
+    """Asymmetric off-center hole so that all four harmonics differ."""
+    a = 295e-9
+    host = cal.Material("GaAs", 3.57)
+    clad = cal.Material("cladding", 3.32)
+    hole = cal.RightIsoscelesTriangle(
+        a * math.sqrt(0.32), cal.Material("air", 1), (a / 7, a / 11)
+    )
+    return cal.Structure(
+        cal.Lattice.square(a),
+        [
+            cal.Layer(host, 0.2 * a),
+            cal.Layer(host, 0.4 * a, pattern=hole),
+            cal.Layer(host, 0.3 * a),
+        ],
+        lower=clad,
+        upper=clad,
+    )
+
+
+def uniform_mode(fields):
+    fields = np.asarray(fields, dtype=complex)
+    return cal.FiniteMode(0j, (), fields, 0.0)
+
+
+def synthetic(waves, wavenumber=6e6):
+    zero = np.zeros((4, 4))
+    return cal.Coupling(zero, zero, waves=np.asarray(waves), wavenumber=wavenumber)
+
+
+class WaveTests(unittest.TestCase):
+    def test_emitted_amplitude(self):
+        device = guide()
+        terms = cal.solve_coupling(device)
+        ref = cal.solve_bragg(device)
+        a = 295e-9
+        k = ref.omega / c
+        self.assertAlmostEqual(terms.wavenumber / k, 1)
+        q = k * math.sqrt(device.epsilon_fourier(1, 0, 0).real)
+        bottom, top = 0.2 * a, 0.6 * a
+        # Reference: Liang 2012 Eqs. 20a-20b of Y. Liang's thesis Eqs. 3.20a-3.20b.
+        real, imag = (
+            quad(
+                lambda z, f=f: ref.mode.field(z) * f(q * (top - z)),
+                bottom,
+                top,
+                epsabs=0,
+                epsrel=1e-12,
+            )[0]
+            for f in (math.cos, math.sin)
+        )
+        green = 1j / (2 * q) * (real + 1j * imag)
+
+        def xi(m, n):
+            return device.epsilon_fourier(1, m, n)
+
+        expected = (
+            k**2
+            * green
+            * np.array([[0, 0, xi(0, -1), xi(0, 1)], [xi(-1, 0), xi(1, 0), 0, 0]])
+        )
+        np.testing.assert_allclose(terms.waves, expected, rtol=1e-10)
+
+    def test_radiated_power_matches_coupling_loss(self):
+        device = guide()
+        terms = cal.solve_coupling(device)
+        a = 295e-9
+        q = terms.wavenumber * math.sqrt(device.epsilon_fourier(1, 0, 0).real)
+        rng = np.random.default_rng(16)
+        for _ in range(3):
+            v = rng.normal(size=4) + 1j * rng.normal(size=4)
+            loss = -np.vdot(v, terms.radiation @ v).imag
+            # Why: Real profile and real permittivity give equal power up and down.
+            emitted = q * a / math.tau * np.linalg.norm(terms.waves @ v) ** 2
+            self.assertAlmostEqual(emitted / loss, 1, delta=1e-9)
+
+    def test_zero_contrast_emits_nothing(self):
+        air = cal.Material("air", 1)
+        core = cal.Material("core", 2)
+        hole = cal.Circle(50e-9, cal.Material("same", 2))
+        device = cal.Structure(
+            cal.Lattice.square(300e-9),
+            [cal.Layer(core, 200e-9, pattern=hole)],
+            lower=air,
+            upper=air,
+        )
+        np.testing.assert_array_equal(cal.solve_coupling(device).waves, 0)
+
+
+class TransformTests(unittest.TestCase):
+    def test_single_cell_integral(self):
+        rng = np.random.default_rng(1)
+        n = 3
+        length = 20e-6
+        k = 6e6
+        waves = rng.normal(size=(2, 4)) + 1j * rng.normal(size=(2, 4))
+        fields = rng.normal(size=(4, n, n)) + 1j * rng.normal(size=(4, n, n))
+        theta_x = np.array([-0.11, 0.0, 0.07])
+        theta_y = np.array([-0.05, 0.13])
+        beam = cal.solve_far_field(
+            synthetic(waves, k), uniform_mode(fields), length, theta_x, theta_y
+        )
+        nodes, weights = np.polynomial.legendre.leggauss(12)
+        h = length / n
+        points = ((np.arange(n)[:, None] + (nodes + 1) / 2) * h).ravel()
+        weight = np.tile(weights * h / 2, n)
+        near = np.repeat(np.repeat(fields, 12, axis=1), 12, axis=2)
+        near = np.einsum("cp,pyx->cyx", waves, near)
+        expected = np.empty((2, len(theta_y), len(theta_x)), complex)
+        # Reference: Liang 2012 Eq. 24 (thesis Eq. 4.24) with exp(-i omega t).
+        for i, ty in enumerate(theta_y):
+            for j, tx in enumerate(theta_x):
+                phase = np.outer(
+                    weight * np.exp(-1j * k * math.tan(ty) * points),
+                    weight * np.exp(-1j * k * math.tan(tx) * points),
+                )
+                expected[:, i, j] = (math.cos(tx) + math.cos(ty) - 1) * np.sum(
+                    near * phase, axis=(1, 2)
+                )
+        expected /= math.sqrt(np.max(np.sum(abs(expected) ** 2, axis=0)))
+        np.testing.assert_allclose(beam.x, expected[0], atol=1e-10)
+        np.testing.assert_allclose(beam.y, expected[1], atol=1e-10)
+        self.assertEqual(beam.intensity.shape, (2, 3))
+        self.assertAlmostEqual(beam.intensity.max(), 1)
+
+    def test_divergence_of_a_uniform_aperture(self):
+        k = 6e6
+        length = 50e-6
+        waves = [[0, 0, 0, 0], [1, 0, 0, 0]]
+        fields = np.zeros((4, 4, 4))
+        fields[0] = 1
+        theta = np.linspace(-0.03, 0.03, 1201)
+        beam = cal.solve_far_field(
+            synthetic(waves, k), uniform_mode(fields), length, theta, theta
+        )
+        # Reference: sinc^2 half maximum at k tan(theta) L / 2 = 1.39155738.
+        expected = 2 * math.atan(2 * 1.39155737825151 / (k * length))
+        for width in beam.divergence():
+            self.assertAlmostEqual(width / expected, 1, delta=2e-4)
+
+    def test_invalid_inputs(self):
+        terms = synthetic(np.ones((2, 4)))
+        mode = uniform_mode(np.ones((4, 2, 2)))
+        good = np.linspace(-0.01, 0.01, 5)
+        zero = np.zeros((4, 4))
+        for bad in [
+            (cal.Coupling(zero, zero), mode, 1e-5, good, good),
+            (terms, mode, 0, good, good),
+            (terms, mode, 1e-5, [], good),
+            (terms, mode, 1e-5, good, [np.nan]),
+            (terms, mode, 1e-5, good, [2.0]),
+            (terms, mode, 1e-5, np.ones((2, 2)), good),
+            (synthetic(np.zeros((2, 4))), mode, 1e-5, good, good),
+        ]:
+            with self.assertRaises(ValueError):
+                cal.solve_far_field(*bad)
+        with self.assertRaises(ValueError):
+            cal.solve_far_field(terms, mode, 1e-5, good / 100, good / 100).divergence()
+        with self.assertRaises(ValueError):
+            cal.solve_far_field(terms, mode, 1e-5, good + 1e-3, good).divergence()
+
+
+class LiangBeamTests(unittest.TestCase):
+    """Liang 2012 Fig. 3: mode A of both hole shapes at 70 um."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.modes = {}
+        for shape in ("CC", "ET"):
+            device = structure(shape)
+            terms = cal.solve_coupling(device)
+            bands = cal.solve_periodic(
+                terms, cal.solve_bragg(device), basis=("Rx", "Sx", "Ry", "Sy")
+            )
+            target = LENGTH * (bands[0].detuning - 1j * bands[0].amplitude_loss)
+            for n in (14, 28, 56):
+                (mode,) = cal.solve_finite(terms, LENGTH, sections=n, target=target)
+                cls.modes[shape, n] = terms, mode
+
+    def beam(self, shape, n=28, samples=201):
+        theta = np.radians(np.linspace(-2, 2, samples))
+        return cal.solve_far_field(*self.modes[shape, n], LENGTH, theta, theta)
+
+    def test_circular_azimuthal_ring(self):
+        beam = self.beam("CC")
+        total = beam.intensity
+        mid = len(beam.theta_x) // 2
+        self.assertLess(total[mid, mid], 1e-10)
+        np.testing.assert_allclose(total, total[::-1, ::-1], atol=1e-6)
+        np.testing.assert_allclose(total, total.T, atol=1e-6)
+        x, y = np.meshgrid(beam.theta_x, beam.theta_y)
+        phi = np.arctan2(y, x)
+        around = abs(-np.sin(phi) * beam.x + np.cos(phi) * beam.y) ** 2
+        self.assertGreater(around.sum() / total.sum(), 0.9)
+        radius = np.degrees(np.hypot(x, y))[total > 0.5]
+        self.assertGreater(radius.min(), 0.1)
+
+    def test_triangular_single_lobe(self):
+        beam = self.beam("ET")
+        total = beam.intensity
+        mid = len(beam.theta_x) // 2
+        # Why: The hole's y mirror makes the beam even and Ex vanish on theta_y = 0.
+        np.testing.assert_allclose(total, total[::-1], atol=1e-6)
+        np.testing.assert_allclose(beam.x[mid], 0, atol=1e-6)
+        x, y = (np.sum(abs(part) ** 2) for part in (beam.x, beam.y))
+        self.assertGreater(y, 2 * x)
+        peak = beam.theta_x[np.argmax(total[mid])]
+        self.assertLess(abs(math.degrees(peak)), 0.5)
+        # Why: One lobe means every cut leaving the peak first falls below half.
+        row, col = np.unravel_index(np.argmax(total), total.shape)
+        rows, cols = np.nonzero(total > 0.5)
+        for i, j in zip(rows, cols, strict=True):
+            steps = max(abs(i - row), abs(j - col), 1)
+            line = total[
+                np.round(np.linspace(row, i, steps + 1)).astype(int),
+                np.round(np.linspace(col, j, steps + 1)).astype(int),
+            ]
+            self.assertGreater(line.min(), 0.5)
+
+    def test_divergence_scale_and_convergence(self):
+        for shape in ("CC", "ET"):
+            by_grid = np.array([self.beam(shape, n).divergence() for n in (14, 28, 56)])
+            by_angle = np.array(
+                [self.beam(shape, samples=s).divergence() for s in (101, 201, 401)]
+            )
+            # Reference: Liang 2012 Fig. 3 reports roughly 1 degree.
+            self.assertTrue(np.all(np.degrees(by_grid) > 0.5))
+            self.assertTrue(np.all(np.degrees(by_grid) < 2))
+            first, second = abs(np.diff(by_grid, axis=0))
+            self.assertTrue(np.all(second < first), by_grid)
+            # Why: Interpolated crossings need not converge monotonically.
+            np.testing.assert_allclose(by_angle[:2], by_angle[[2, 2]], rtol=1e-3)

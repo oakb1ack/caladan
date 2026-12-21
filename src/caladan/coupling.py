@@ -15,11 +15,17 @@ from .mode import solve_bragg
 
 @dataclass(frozen=True, slots=True)
 class Coupling:
-    """Complex matrices in inverse metres ordered Rx, Sx, Ry, Sy."""
+    """Complex matrices in inverse metres ordered Rx, Sx, Ry, Sy.
+
+    waves maps those amplitudes to the emitted Ex, Ey at the upper face of the
+    patterned film. wavenumber is the emitted vacuum wavenumber in rad/m.
+    """
 
     direct: np.ndarray
     radiation: np.ndarray
     orders: dict[tuple[int, int], np.ndarray] = field(default_factory=dict)
+    waves: np.ndarray | None = None
+    wavenumber: float | None = None
 
     @property
     def higher(self) -> np.ndarray:
@@ -77,6 +83,18 @@ def solve_coupling(
         pair = slice(2 * start, 2 * start + 2)
         radiation[pair, pair] = scale * k**2 * green_overlap * np.outer(out, out[::-1])
 
+    # Reference: Liang 2012 thesis Eqs. 3.20a-3.20b, outgoing Green function.
+    upward = np.sum(weights * width * outer * np.exp(1j * q * width * (1 - t)))
+    emission = k**2 * 0.5j / q * upward
+    waves = np.zeros((2, 4), complex)
+    for row, pair, (m, n) in ((0, slice(2, 4), (0, 1)), (1, slice(0, 2), (1, 0))):
+        waves[row, pair] = emission * np.array(
+            [
+                structure.epsilon_fourier(i, -m, -n),
+                structure.epsilon_fourier(i, m, n),
+            ]
+        )
+
     @cache
     def transverse(radius2):
         decay2 = radius2 * beta**2 - q**2
@@ -108,4 +126,4 @@ def solve_coupling(
         incoming = [coefficient(m - x, n - y) for x, y in basic]
         outgoing = [coefficient(x - m, y - n) for x, y in basic]
         orders[m, n] = scale / radius2 * response * np.outer(outgoing, incoming)
-    return Coupling(direct, radiation, orders)
+    return Coupling(direct, radiation, orders, waves, k)
