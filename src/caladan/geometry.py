@@ -114,7 +114,7 @@ class Lattice:
             q = round(projection)
             reduced = (v[0] - q * u[0], v[1] - q * u[1])
             if math.hypot(*reduced) >= length:
-                return u, v
+                return u, reduced
             u, v = reduced, u
 
 

@@ -64,3 +64,19 @@ class TriangleTests(unittest.TestCase):
                 cal.Structure(cal.Lattice((1, 0), (3, 0.99)), [layer])
             with self.assertRaisesRegex(ValueError, "side"):
                 shape(0, air)
+
+    def test_overlap_is_invariant_under_basis_change(self):
+        air = cal.Material("air", 1)
+        host = cal.Material("host", 2)
+        for shear in (0, 10, -10):
+            lattice = cal.Lattice((1, 0), (shear, 1))
+            with self.subTest(shear=shear):
+                cal.Structure(
+                    lattice,
+                    [cal.Layer(host, 1, pattern=cal.EquilateralTriangle(0.9, air))],
+                )
+                with self.assertRaisesRegex(ValueError, "overlap"):
+                    cal.Structure(
+                        lattice,
+                        [cal.Layer(host, 1, pattern=cal.EquilateralTriangle(1.1, air))],
+                    )
