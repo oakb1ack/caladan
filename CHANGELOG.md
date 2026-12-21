@@ -4,6 +4,7 @@
 
 ### Added
 
+- Solve the infinite periodic four-wave spectrum from assembled or supplied coupling matrices.
 - Include higher-order scattering in four-wave coupling with an adjustable square cutoff.
 - Compute separate direct and radiative four-wave coupling matrices in inverse metres.
 

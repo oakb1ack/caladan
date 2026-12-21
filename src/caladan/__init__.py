@@ -12,8 +12,11 @@ from .geometry import (
     liang_indices,
 )
 from .mode import BraggReference, TEMode, solve_bragg, solve_te
+from .periodic import PeriodicMode, solve_periodic
 
 __all__ = [
+    "PeriodicMode",
+    "solve_periodic",
     "Coupling",
     "solve_coupling",
     "Circle",

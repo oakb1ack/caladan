@@ -84,3 +84,29 @@ For a square Bragg guide with one patterned film, call
 `terms.radiation` are complex 4 × 4 arrays in m⁻¹. Rows receive waves from
 columns in (Rx, Sx, Ry, Sy) order along the two lattice axes. The square cutoff
 defaults to `cutoff=10`. Set it to zero to disable higher orders. Inspect an individual contribution with `terms.orders[1, 1]`. See the [phasor and quadrature notes](docs/theory/conventions.md#four-wave-coupling).
+
+### Infinite periodic modes
+
+```python
+import caladan as cal
+
+reference = cal.solve_bragg(structure)
+terms = cal.solve_coupling(structure)
+modes = cal.solve_periodic(terms, reference, basis=("Rx", "Sx", "Ry", "Sy"))
+for mode in modes:
+    print(mode.label, mode.omega, mode.detuning, mode.power_loss, mode.residual)
+```
+
+Use the same structure for both calculations. You can also pass a finite
+complex 4 × 4 matrix in m⁻¹ in place of `terms`, with rows receiving waves
+from columns in the stated basis. The solver uses Caladan's exp(−iωt)
+convention. For [Liang 2011, Eqs. 19–21](https://arxiv.org/pdf/1107.1772),
+the eigenvalue is δ − iα. Detuning δ, amplitude loss α and power loss 2α
+are in m⁻¹. Negative loss denotes gain. Near Bragg, ω = ω₀ + cδ/n_eff
+in rad/s. The modal loss does not include conversion to material gain.
+
+A through D label increasing frequency at this reference. Within a degenerate
+group compare the span of the unit-norm right eigenvectors (`amplitudes`).
+Individual phases and labels within the group are arbitrary. The dimensionless
+[normalized residual](docs/theory/conventions.md#evidence-required-for-numerical-changes)
+is zero for the zero matrix.
