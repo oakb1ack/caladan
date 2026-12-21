@@ -76,3 +76,11 @@ with `ref.mode.field(z)` in metres.
 cladding, each layer in input order, and the upper cladding. A layer can
 contribute to both `active_overlap` and `patterned_overlap`. These are
 geometric fractions without gain weighting.
+
+### Four-wave coupling
+
+For a square Bragg guide with one patterned film, call
+`terms = caladan.solve_coupling(structure, order=16)`. Both `terms.direct` and
+`terms.radiation` are complex 4 × 4 arrays in m⁻¹. Rows receive waves from
+columns in (Rx, Sx, Ry, Sy) order along the two lattice axes. Higher orders
+of spatial scattering are excluded. See the [phasor and quadrature notes](docs/theory/conventions.md#four-wave-coupling).

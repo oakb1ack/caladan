@@ -47,3 +47,28 @@ Expect u ≈ 0.2969443003, λ₀ ≈ 993.4523 nm and effective index ≈ 3.36763
 2. For scalar comparisons use |actual − reference| ≤ atol + rtol |reference|. Give atol in the observable's units. Set it from roundoff, discretization or reference resolution before inspecting the discrepancy. Near zero, report absolute error.
 3. Report the eigenpair residual ‖Av − λv‖₂ / ((‖A‖₂ + |λ|) ‖v‖₂) for nonzero denominators. Compare fields after phase alignment and degenerate modes by subspace. A small residual alone cannot validate the physical model.
 4. Refine one numerical control at a time on at least three levels. Record changes in frequency and loss separately. For finite cavities also report power imbalance relative to supplied power. Explain any plateau or failed check before claiming reproduction.
+
+## Four-wave coupling
+
+For [Liang 2011](https://arxiv.org/pdf/1107.1772), Eqs. 19, 23–27 and 38–39,
+conjugate the paper's phasors to use exp(−iωt). This preserves the traveling
+wave labels and changes their spatial exponents to positive. For real
+permittivity, the converted ξ(g) is therefore the public coefficient ε(g).
+The converted eigenvalue is δ − iα. A negative imaginary part indicates loss.
+
+Write s = −k₀²/(2β₀). Within each polarization, the direct entry from −g to g
+is s ε(2g) times the normalized patterned overlap. The radiation entry from h
+to g is s k₀² ε(g) ε(−h) times the double integral of Θ(z) G(z,z′) Θ(z′)
+over the patterned film. Eq. 26b approximates G by i exp(iq|z−z′|)/(2q)
+with q = k₀√ε̄ in that film. This outgoing homogeneous-medium approximation
+neglects interface reflections. Symmetry allows integration over one triangle
+with twice the weight. Increase the Gauss–Legendre order for thick films.
+
+Run `python -m unittest discover -s tests -p test_coupling.py` for a 300 nm
+period, 200 nm thick index-2 slab in air with a radius-50 nm air hole.
+The centered Rx diagonal in m⁻¹ at orders 4, 8 and 16 in double precision is
+56025.111 − 16096.444i, 56046.366981 − 16128.755056i and
+56046.366983 − 16128.755061i respectively. The analytic slab overlap and
+cosine transform checks allow 10⁻¹⁰ relative error for Bragg root and field
+roundoff. The cancellation tolerance of 10⁻¹⁰ m⁻¹ allows several rounding
+units at this scale.
