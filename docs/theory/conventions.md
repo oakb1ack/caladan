@@ -72,3 +72,32 @@ The centered Rx diagonal in m⁻¹ at orders 4, 8 and 16 in double precision is
 cosine transform checks allow 10⁻¹⁰ relative error for Bragg root and field
 roundoff. The cancellation tolerance of 10⁻¹⁰ m⁻¹ allows several rounding
 units at this scale.
+
+### Higher-order convergence
+
+Following [Liang 2011](https://arxiv.org/pdf/1107.1772), Eqs. 29–37, retain
+intermediate orders g = (m,n) with max(|m|,|n|) ≤ D and |g|² > 1. For basic
+input h and output j, the two scattering factors are ε(g−h) and ε(j−g).
+Their indices can reach D+1. The longitudinal response is the negative
+patterned overlap divided by ε̄. The transverse response uses the double
+integral above with kernel exp(−γ|z−z′|)/(2γ), multiplied by k₀², where
+γ² = |g|²β₀² − q² must be positive. Project each response onto the basic
+polarizations before summing. Only basic waves drive the intermediate orders.
+
+Run `python -m unittest discover -s tests -p test_higher.py`. The test uses
+the 295 nm reference stack above with a right isosceles air hole of leg
+√0.32 a (16% area), double precision and order 16. Independent adaptive
+integration of the (1,1) response uses scaled heights z/a and absolute
+tolerance 10⁻¹³. The entry comparisons allow 10⁻¹⁰ relative error for
+integration and cancellation.
+
+| D | Higher matrix Frobenius norm (m⁻¹) | Norm of change (m⁻¹) |
+|---|---:|---:|
+| 5 | 143817.09 | — |
+| 10 | 161225.30 | 21560.00 |
+| 15 | 167641.55 | 7661.87 |
+
+The last step is 4.57% of the D=15 norm. Increasing quadrature order to 32
+at D=15 changes the matrix by less than 10⁻⁸ m⁻¹. The shrinking differences
+show cutoff sensitivity and do not bound the error at infinite D. These are
+matrix comparisons only. Frequency and loss require the spectrum calculation.

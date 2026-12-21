@@ -4,6 +4,7 @@
 
 ### Added
 
+- Include higher-order scattering in four-wave coupling with an adjustable square cutoff.
 - Compute separate direct and radiative four-wave coupling matrices in inverse metres.
 
 - Calculate complex Fourier coefficients for equilateral and right isosceles triangles and convert Liang harmonic indices.

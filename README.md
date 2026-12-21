@@ -80,7 +80,7 @@ geometric fractions without gain weighting.
 ### Four-wave coupling
 
 For a square Bragg guide with one patterned film, call
-`terms = caladan.solve_coupling(structure, order=16)`. Both `terms.direct` and
+`terms = caladan.solve_coupling(structure, order=16)`. `terms.direct`, `terms.higher` and
 `terms.radiation` are complex 4 × 4 arrays in m⁻¹. Rows receive waves from
-columns in (Rx, Sx, Ry, Sy) order along the two lattice axes. Higher orders
-of spatial scattering are excluded. See the [phasor and quadrature notes](docs/theory/conventions.md#four-wave-coupling).
+columns in (Rx, Sx, Ry, Sy) order along the two lattice axes. The square cutoff
+defaults to `cutoff=10`. Set it to zero to disable higher orders. Inspect an individual contribution with `terms.orders[1, 1]`. See the [phasor and quadrature notes](docs/theory/conventions.md#four-wave-coupling).

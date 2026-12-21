@@ -2,6 +2,8 @@
 
 import math
 from dataclasses import dataclass
+from functools import cache
+from itertools import product
 
 import numpy as np
 from scipy.constants import c
@@ -17,13 +19,24 @@ class Coupling:
 
     direct: np.ndarray
     radiation: np.ndarray
+    orders: dict[tuple[int, int], np.ndarray]
+
+    @property
+    def higher(self) -> np.ndarray:
+        """Sum of the individual higher-order matrices in inverse metres."""
+        return sum(self.orders.values(), np.zeros_like(self.direct))
 
 
-def solve_coupling(structure: Structure, *, order: int = 16) -> Coupling:
+def solve_coupling(
+    structure: Structure, *, order: int = 16, cutoff: int = 10
+) -> Coupling:
     """Compute Bragg coupling for a square guide with one patterned film.
 
     order sets Gauss-Legendre nodes per dimension of the radiation integral.
+    cutoff bounds both intermediate indices. Zero disables higher orders.
     """
+    if type(cutoff) is not int or cutoff < 0:
+        raise ValueError("cutoff must be a nonnegative integer")
     films = [i for i, layer in enumerate(structure.layers) if layer.pattern is not None]
     if len(films) != 1:
         raise ValueError("coupling requires exactly one patterned layer")
@@ -33,7 +46,8 @@ def solve_coupling(structure: Structure, *, order: int = 16) -> Coupling:
     beta = math.tau / math.hypot(*structure.lattice.a1)
     scale = -(k**2) / (2 * beta)
     direct = np.zeros((4, 4), complex)
-    for row, (m, n) in enumerate(((1, 0), (-1, 0), (0, 1), (0, -1))):
+    basic = ((1, 0), (-1, 0), (0, 1), (0, -1))
+    for row, (m, n) in enumerate(basic):
         direct[row, row ^ 1] = (
             scale * ref.patterned_overlap * structure.epsilon_fourier(i, 2 * m, 2 * n)
         )
@@ -48,15 +62,45 @@ def solve_coupling(structure: Structure, *, order: int = 16) -> Coupling:
     weights = weights / 2
     field = ref.mode.field
     # Why: Integrate twice over z' < z to avoid the diagonal cusp in Eq. 26b.
-    integral = 0j
-    for z, w in zip(width * t, weights, strict=True):
-        source = [field(bottom + zp) for zp in z * t]
-        phase = np.exp(1j * q * z * (1 - t))
-        integral += w * z * field(bottom + z) * np.dot(weights * phase, source)
-    green_overlap = 1j * width * integral / q
+    distances = width * t[:, None] * (1 - t)
+    samples = np.array([[field(bottom + z * u) for u in t] for z in width * t])
+    outer = np.array([field(bottom + z) for z in width * t])
+    weighted = width**2 * (weights * t * outer)[:, None] * weights * samples
+
+    def green(decay):
+        return np.sum(weighted * np.exp(-decay * distances)) / decay
+
+    green_overlap = green(-1j * q)
     radiation = np.zeros_like(direct)
     for start, (m, n) in enumerate(((1, 0), (0, 1))):
         out = [structure.epsilon_fourier(i, m, n), structure.epsilon_fourier(i, -m, -n)]
         pair = slice(2 * start, 2 * start + 2)
         radiation[pair, pair] = scale * k**2 * green_overlap * np.outer(out, out[::-1])
-    return Coupling(direct, radiation)
+
+    @cache
+    def transverse(radius2):
+        decay2 = radius2 * beta**2 - q**2
+        if decay2 <= 0:
+            raise ValueError("higher orders must be evanescent in the patterned film")
+        return k**2 * green(math.sqrt(decay2))
+
+    @cache
+    def coefficient(m, n):
+        return structure.epsilon_fourier(i, m, n)
+
+    longitudinal = -ref.patterned_overlap / structure.epsilon_fourier(i, 0, 0).real
+    orders = {}
+    for m, n in product(range(-cutoff, cutoff + 1), repeat=2):
+        radius2 = m * m + n * n
+        if radius2 <= 1:
+            continue
+        # Reference: Liang 2011 Eqs. 34–36, projected onto Ey, Ey, Ex, Ex.
+        parallel = [n, n, m, m]
+        perpendicular = [-m, -m, n, n]
+        response = longitudinal * np.outer(parallel, parallel) + transverse(
+            radius2
+        ) * np.outer(perpendicular, perpendicular)
+        incoming = [coefficient(m - x, n - y) for x, y in basic]
+        outgoing = [coefficient(x - m, y - n) for x, y in basic]
+        orders[m, n] = scale / radius2 * response * np.outer(outgoing, incoming)
+    return Coupling(direct, radiation, orders)
