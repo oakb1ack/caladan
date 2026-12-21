@@ -32,7 +32,7 @@ def solve_coupling(
 ) -> Coupling:
     """Compute Bragg coupling for a square guide with one patterned film.
 
-    order sets Gauss-Legendre nodes per dimension of the radiation integral.
+    order sets Gauss-Legendre nodes per dimension for radiation and higher orders.
     cutoff bounds both intermediate indices. Zero disables higher orders.
     """
     if type(cutoff) is not int or cutoff < 0:
@@ -89,10 +89,15 @@ def solve_coupling(
         return structure.epsilon_fourier(i, m, n)
 
     longitudinal = -ref.patterned_overlap / structure.epsilon_fourier(i, 0, 0).real
+    film = layers[i]
+    zero_contrast = film.pattern.material.epsilon == film.material.epsilon
     orders = {}
     for m, n in product(range(-cutoff, cutoff + 1), repeat=2):
         radius2 = m * m + n * n
         if radius2 <= 1:
+            continue
+        if zero_contrast:
+            orders[m, n] = np.zeros_like(direct)
             continue
         # Reference: Liang 2011 Eqs. 34–36, projected onto Ey, Ey, Ex, Ex.
         parallel = [n, n, m, m]
