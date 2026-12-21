@@ -29,7 +29,7 @@ class ModeTests(unittest.TestCase):
         self.assertLess(h * self.width / 2, math.pi / 2)
         self.assertAlmostEqual(h * math.tan(h * self.width / 2) / decay, 1, delta=1e-11)
 
-    def test_liang_profile(self):
+    def liang_guide(self):
         a = 295e-9
         host = cal.Material("GaAs", 3.57)
         clad = cal.Material("AlGaAs", 3.32)
@@ -39,7 +39,22 @@ class ModeTests(unittest.TestCase):
             cal.Layer(host, 0.4 * a, pattern=hole),
             cal.Layer(cal.Material("active", math.sqrt(12.8603)), 0.3 * a, active=True),
         ]
-        guide = cal.Structure(self.lattice, layers, lower=clad, upper=clad)
+        return cal.Structure(self.lattice, layers, lower=clad, upper=clad)
+
+    def test_liang_bragg_reference(self):
+        guide = self.liang_guide()
+        a = 295e-9
+        result = cal.solve_bragg(guide)
+        self.assertAlmostEqual(
+            result.omega * a / (math.tau * 299792458), 0.2969443003, delta=5e-11
+        )
+        self.assertAlmostEqual(result.effective_index, 1 / 0.2969443003, delta=6e-10)
+        self.assertLess(abs(result.residual * a), 1e-11)
+        self.assertEqual(result.residual, result.mode.beta - math.tau / a)
+
+    def test_liang_profile(self):
+        guide = self.liang_guide()
+        a = 295e-9
         # Independent transfer-matrix Bragg root, rounded to ten decimals.
         mode = cal.solve_te(guide, a / 0.2969443003)
         self.assertAlmostEqual(mode.beta * a / math.tau, 1, delta=3e-10)
@@ -83,3 +98,51 @@ class ModeTests(unittest.TestCase):
                 cal.Structure(self.lattice, [film], lower=lossy, upper=self.air),
                 self.wavelength,
             )
+
+    def test_bragg_overlaps_include_tails_and_ignore_field_scale(self):
+        result = cal.solve_bragg(self.liang_guide())
+        self.assertAlmostEqual(sum(result.overlaps), 1, delta=1e-12)
+        self.assertEqual(result.active_overlap, result.overlaps[3])
+        self.assertEqual(result.patterned_overlap, result.overlaps[2])
+        edges = [-math.inf, 0, 0.2, 0.6, 0.9, math.inf]
+        for scale in (1, -7):
+
+            def intensity(x, scale=scale):
+                return (scale * result.mode.field(x * 295e-9)) ** 2
+
+            powers = [
+                quad(intensity, lo, hi, epsrel=1e-12)[0]
+                for lo, hi in zip(edges[:-1], edges[1:], strict=True)
+            ]
+            for fraction, power in zip(result.overlaps, powers, strict=True):
+                self.assertAlmostEqual(fraction, power / sum(powers), delta=1e-11)
+
+    def test_bragg_slab_dispersion(self):
+        slab = cal.Structure(
+            self.lattice,
+            [cal.Layer(self.core, self.width)],
+            lower=self.air,
+            upper=self.air,
+        )
+        result = cal.solve_bragg(slab)
+        k = result.omega / 299792458
+        beta = math.tau / 295e-9
+        h = math.sqrt(4 * k * k - beta**2)
+        self.assertLess(h * self.width / 2, math.pi / 2)
+        self.assertAlmostEqual(
+            h * math.tan(h * self.width / 2) / math.sqrt(beta**2 - k * k),
+            1,
+            delta=1e-10,
+        )
+        self.assertEqual(result.active_overlap, 0)
+        self.assertEqual(result.patterned_overlap, 0)
+
+    def test_bragg_requires_square_lattice(self):
+        guide = cal.Structure(
+            cal.Lattice.rectangular(1e-6, 2e-6),
+            [cal.Layer(self.core, self.width)],
+            lower=self.air,
+            upper=self.air,
+        )
+        with self.assertRaisesRegex(ValueError, "square"):
+            cal.solve_bragg(guide)

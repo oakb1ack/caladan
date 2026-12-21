@@ -10,7 +10,7 @@ from .geometry import (
     Structure,
     liang_indices,
 )
-from .mode import TEMode, solve_te
+from .mode import BraggReference, TEMode, solve_bragg, solve_te
 
 __all__ = [
     "Circle",
@@ -21,6 +21,8 @@ __all__ = [
     "Material",
     "Structure",
     "TEMode",
+    "BraggReference",
+    "solve_bragg",
     "liang_indices",
     "solve_te",
 ]
