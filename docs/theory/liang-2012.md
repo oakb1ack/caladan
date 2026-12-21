@@ -1,6 +1,6 @@
 # Liang et al. (2012) — finite square-lattice PCSELs
 
-Y. Liang, C. Peng, K. Sakai, S. Iwahashi and S. Noda, [Three-dimensional coupled-wave analysis for square-lattice photonic crystal surface emitting lasers with transverse-electric polarization: finite-size effects](https://doi.org/10.1364/OE.20.015945), *Optics Express* **20**, 15945–15961 (2012). [PubMed 22772283](https://pubmed.ncbi.nlm.nih.gov/22772283) confirms the citation. All section, equation, table and figure references below refer to the [full paper on ResearchGate](https://www.researchgate.net/publication/228443696_Three-dimensional_coupled-wave_analysis_for_square-lattice_photonic_crystal_surface_emitting_lasers_with_transverse-electric_polarization_finite-size_effects). The publisher PDF was inaccessible. The full-text extraction garbles some mathematical symbols, so check matrix entries and phase conventions against typeset equations before implementation. No plots were digitized or simulations rerun.
+Y. Liang, C. Peng, K. Sakai, S. Iwahashi and S. Noda, [Three-dimensional coupled-wave analysis for square-lattice photonic crystal surface emitting lasers with transverse-electric polarization: finite-size effects](https://doi.org/10.1364/OE.20.015945), *Optics Express* **20**, 15945–15961 (2012). [PubMed 22772283](https://pubmed.ncbi.nlm.nih.gov/22772283) confirms the citation. All section, equation, table and figure references below refer to the [full paper on ResearchGate](https://www.researchgate.net/publication/228443696_Three-dimensional_coupled-wave_analysis_for_square-lattice_photonic_crystal_surface_emitting_lasers_with_transverse-electric_polarization_finite-size_effects). The publisher PDF was inaccessible. The full-text extraction garbles some mathematical symbols, so check matrix entries and phase conventions against typeset equations before implementation. The refinement below uses Caladan.
 
 ## Why finite size changes the answer
 
@@ -31,7 +31,7 @@ Use a = 295 nm, air area fraction f = 0.16 and L = 70 µm. Both designs use a sq
 
 **Available now.** With [Caladan’s conventions](../../README.md#geometry-and-conventions), convert lengths to metres and use an air disk of radius a√(f/π) in GaAs. The derived zero harmonic is 10.59160384. Use its square root for the averaged waveguide index. Keep the actual GaAs background for nonzero harmonics. A uniform averaged layer would erase the coupling.
 
-**Future solver.** Start with the 14 sections reported in Fig. 2, then refine independently. Match modes by field symmetry and detuning across refinements. Compare dimensionless αL against Table 2 at its published precision.
+**Comparison plan.** Start with the 14 sections reported in Fig. 2, then refine independently. Match modes by field symmetry and detuning across refinements. Compare dimensionless αL against Table 2 at its published precision.
 
 | Hole | A | B | C | D |
 |---|---:|---:|---:|---:|
@@ -44,6 +44,37 @@ For mode A, expect an azimuthally polarized ring for CC and a single, nearly y-p
 
 ## Scope for Caladan
 
-The [current library](../../README.md) supplies permittivity coefficients for circular inclusions. ET geometry, vertical mode overlaps, radiation coupling, the finite eigenproblem and vector far fields remain separate implementation steps. Reconcile the paper’s positive gain parameter (§2) with Caladan’s positive imaginary index for attenuation before introducing complex materials. The active flag only labels a layer. Linear threshold ordering predicts onset under the model assumptions and cannot establish above-threshold stability, current threshold or absolute output power.
+The [current library](../../README.md) supports both geometries and the finite eigenproblem. Vector far fields remain separate work. Reconcile the paper’s positive gain parameter (§2) with Caladan’s positive imaginary index for attenuation before introducing complex materials. The active flag only labels a layer. Linear threshold ordering predicts onset under the model assumptions and cannot establish above-threshold stability, current threshold or absolute output power.
 
 The [finite-cavity milestone](https://github.com/oakb1ack/caladan/milestone/2) tracks the [open-edge discretization](https://github.com/oakb1ack/caladan/issues/14), [threshold and power checks](https://github.com/oakb1ack/caladan/issues/15) and [vector beam reconstruction](https://github.com/oakb1ack/caladan/issues/16).
+
+## Staggered solve
+
+Run `OPENBLAS_NUM_THREADS=1 python examples/finite.py` for the Table 1
+stack, with each outer cladding continued at the same index. The example
+targets the nearest eigenvalue to the real periodic A detuning times L.
+
+The full-text equations on pp. 15950–15951 give +i times the directional
+derivatives (+∂x, −∂x, +∂y, −∂y) in Eq. 21 and the four inflows above
+in Eq. 22. Conjugation to Caladan's time convention changes +i to −i and
+the spectral parameter to (δ − iα)L. A sign check independent of the text
+is that the imaginary part of the transport term integrated against the
+field equals **minus** half the outgoing flux for zero inflow.
+
+For N sections, each x component has shape (N, N+1) and each y component
+(N+1, N), indexed [y, x]. In cell [j, i], Rx uses columns i and i+1 in
+travel order, Sx reverses them, and Ry and Sy do the same with rows j and
+j+1. Only downstream faces are unknown. The upstream shift U inserts zero
+on incoming edges. With M = (I+U)/2 the cell average, the pencil is
+A = L C M − i N (I−U), A v = λ M v. Here C acts locally on four components.
+The relative residual is ‖Av−λMv‖/(‖Av‖+‖λMv‖). A separate dense assembly
+on a 3×3 grid checks eigenvalues, face vectors and averages.
+
+| N | CC δL | CC αL | CC residual | ET δL | ET αL | ET residual |
+|---:|---:|---:|---:|---:|---:|---:|
+|14|−6.630968|0.228264|5.4e−13|−4.576854|0.429661|1.0e−13|
+|28|−6.628391|0.225906|2.5e−12|−4.574240|0.426323|3.2e−13|
+|56|−6.627748|0.225322|2.3e−12|−4.573587|0.425495|4.3e−13|
+
+Residuals vary with the iterative starting vector. The changes in both
+thresholds shrink by about four on doubling N.

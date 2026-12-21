@@ -1,6 +1,7 @@
 """Periodic optical structures for PCSEL modeling."""
 
 from .coupling import Coupling, solve_coupling
+from .finite import FiniteMode, solve_finite
 from .geometry import (
     Circle,
     EquilateralTriangle,
@@ -15,6 +16,8 @@ from .mode import BraggReference, TEMode, solve_bragg, solve_te
 from .periodic import PeriodicMode, solve_periodic
 
 __all__ = [
+    "FiniteMode",
+    "solve_finite",
     "PeriodicMode",
     "solve_periodic",
     "Coupling",
