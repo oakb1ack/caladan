@@ -8,12 +8,12 @@ from scipy.special import j1
 import caladan as cal
 
 
-def slab(shift=0, index=1):
+def slab(shift=0, index=1, thickness=200e-9):
     air = cal.Material("air", 1)
     hole = cal.Circle(50e-9, cal.Material("inclusion", index), (shift, 0))
     return cal.Structure(
         cal.Lattice.square(300e-9),
-        [cal.Layer(cal.Material("core", 2), 200e-9, pattern=hole)],
+        [cal.Layer(cal.Material("core", 2), thickness, pattern=hole)],
         lower=air,
         upper=air,
     )
@@ -56,6 +56,13 @@ class CouplingTests(unittest.TestCase):
         result = cal.solve_coupling(slab(index=2))
         np.testing.assert_array_equal(result.direct, 0)
         np.testing.assert_array_equal(result.radiation, 0)
+
+    def test_thin_slab_without_scattering(self):
+        result = cal.solve_coupling(slab(index=2, thickness=50e-9))
+        np.testing.assert_array_equal(result.higher, 0)
+        np.testing.assert_array_equal(result.orders[1, 1], 0)
+        with self.assertRaisesRegex(ValueError, "evanescent"):
+            cal.solve_coupling(slab(index=1.99, thickness=50e-9))
 
     def test_outgoing_loss_from_cosine_transform(self):
         guide = slab()

@@ -83,6 +83,8 @@ patterned overlap divided by ε̄. The transverse response uses the double
 integral above with kernel exp(−γ|z−z′|)/(2γ), multiplied by k₀², where
 γ² = |g|²β₀² − q² must be positive. Project each response onto the basic
 polarizations before summing. Only basic waves drive the intermediate orders.
+At zero permittivity contrast every scattering term vanishes, so no
+evanescent response is needed.
 
 Run `python -m unittest discover -s tests -p test_higher.py`. The test uses
 the 295 nm reference stack above with a right isosceles air hole of leg
