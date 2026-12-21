@@ -1,6 +1,6 @@
 # Caladan
 
-Caladan is a Python library for modeling periodic optical structures in photonic crystal surface-emitting lasers (PCSELs). It calculates relative permittivity Fourier coefficients and the fundamental bound TE mode. Finite-cavity coupled-wave theory, gain dynamics, threshold and beam calculations are planned.
+Caladan is a Python library for modeling periodic optical structures in photonic crystal surface-emitting lasers (PCSELs). It calculates relative permittivity Fourier coefficients, the fundamental bound TE mode, four-wave coupling, and infinite periodic and finite square-cavity modes with their linear threshold losses. Gain dynamics and beam calculations are planned.
 
 ## Run the example
 
@@ -61,7 +61,7 @@ See the [contribution guide](CONTRIBUTING.md) for development setup, numerical v
 
 ## Theory and validation
 
-Start with the [mathematical conventions and reference calculation](docs/theory/conventions.md). The [periodic model](docs/theory/liang-2011.md) and [finite-cavity extension](docs/theory/liang-2012.md) describe the planned solvers and their published benchmarks.
+Start with the [mathematical conventions and reference calculation](docs/theory/conventions.md). The [periodic model](docs/theory/liang-2011.md) and [finite-cavity extension](docs/theory/liang-2012.md) describe the solvers and their published benchmarks.
 
 ### Bragg reference
 
@@ -114,3 +114,17 @@ defective matrix. See the [spectrum refinement results](docs/theory/conventions.
 Individual phases and labels within the group are arbitrary. The dimensionless
 [normalized residual](docs/theory/conventions.md#evidence-required-for-numerical-changes)
 is zero for the zero matrix.
+
+### Finite square cavity
+
+```python
+modes = cal.solve_finite(terms, 70e-6, sections=14, target=0, count=4)
+for mode in modes:
+    print(mode.value, mode.residual)
+```
+
+`solve_finite` returns the `count` modes nearest `target` on a square of the
+given side length in metres, with no incoming waves at its edges. `target`
+and `mode.value` are the dimensionless (δ − iα)L, so −Im(value) is the linear
+threshold loss αL. Refine `sections` to check grid convergence. See the
+[discretization and face indexing](docs/theory/liang-2012.md#staggered-solve).
