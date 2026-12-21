@@ -1,0 +1,16 @@
+radius,branch,pixel_x,pixel_y,frequency
+0.00,doublet,135,418.0,0.3441
+0.00,upper_singlet,135,418.0,0.3441
+0.00,lower_singlet,135,418.0,0.3441
+0.05,doublet,265,409.0,0.3491
+0.05,upper_singlet,265,418.0,0.3441
+0.05,lower_singlet,265,418.0,0.3441
+0.10,doublet,401,393.0,0.3580
+0.10,upper_singlet,401,415.5,0.3455
+0.10,lower_singlet,401,415.5,0.3455
+0.15,doublet,538,368.0,0.3720
+0.15,upper_singlet,539,402.0,0.3530
+0.15,lower_singlet,539,409.5,0.3488
+0.20,doublet,672,339.5,0.3880
+0.20,upper_singlet,672,376.5,0.3673
+0.20,lower_singlet,672,397.5,0.3555

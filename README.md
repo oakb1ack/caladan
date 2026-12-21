@@ -61,7 +61,7 @@ See the [contribution guide](CONTRIBUTING.md) for development setup, numerical v
 
 ## Theory and validation
 
-Start with the [mathematical conventions and reference calculation](docs/theory/conventions.md). The [periodic model](docs/theory/liang-2011.md) and [finite-cavity extension](docs/theory/liang-2012.md) describe the solvers and their published benchmarks.
+Start with the [mathematical conventions and reference calculation](docs/theory/conventions.md). The [periodic model](docs/theory/liang-2011.md) and [finite-cavity extension](docs/theory/liang-2012.md) describe the solvers and their published benchmarks. The [Fan and Joannopoulos comparison](docs/theory/fan-2002.md) checks them against an independent FDTD calculation in a high-contrast slab.
 
 ### Bragg reference
 
