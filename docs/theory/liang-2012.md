@@ -78,3 +78,46 @@ on a 3×3 grid checks eigenvalues, face vectors and averages.
 
 Residuals vary with the iterative starting vector. The changes in both
 thresholds shrink by about four on doubling N.
+
+## Thresholds and power
+
+Run `OPENBLAS_NUM_THREADS=1 python examples/thresholds.py > thresholds.csv`.
+At 70 μm the initial templates repeat each periodic four-wave vector over
+the aperture. Projection onto these templates favors a coherent envelope
+with the corresponding component symmetry. For circular C/D use the two
+largest projections onto their joint orthonormal subspace. Individual
+vectors can rotate within that pair. Search three eigenpairs near each
+complex periodic A/B value times L. For C/D search six near that value
+plus 0.88 − 0.12i, an empirical shift for this device to reach the leaky
+branches above the cluster of transverse modes. The shift only selects
+candidates. Report the unmodified eigenvalues.
+
+| Hole | N | A | B | C | D |
+|---|---:|---:|---:|---:|---:|
+| CC | 14 | 0.2283 | 0.5209 | 2.2219 | 2.2219 |
+| CC | 28 | 0.2259 | 0.5166 | 2.2185 | 2.2185 |
+| ET | 14 | 0.4297 | 0.5649 | 1.9820 | 2.0523 |
+| ET | 28 | 0.4263 | 0.5605 | 1.9791 | 2.0482 |
+
+The CSV gives αL minus Table 2. At 14 sections A/B agree within 0.01.
+CC C/D both differ by +0.042, ET C by −0.098 and ET D by +0.042.
+The ET C/D ordering differs from Table 2. ET C has the weakest template
+overlap (0.62), so its identification is less certain. Doubling N changes
+each threshold by less than 0.005 and leaves these discrepancies unresolved.
+The regression checks bound the observed C/D deviations at 0.05 (0.10 for
+ET C). These bounds track the discrepancy and exceed the paper's precision.
+
+For the Fig. 5 sweep, match A and B at 150 and 500 μm by largest absolute
+normalized complex overlap with the preceding field on the same fractional
+grid. Overlaps exceed 0.97. At N = 28 the ET A/B thresholds change from
+0.4263/0.5605 to 0.3099/0.2366 and then 0.6598/0.0930. The reversal occurs
+between the first two samples on both grids.
+
+For Eqs. 28–29 let F contain all cell averages, E = Σ|F|² and S be the
+sum of squared outgoing face amplitudes. Dividing the power terms by
+twice the integrated intensity and multiplying by L gives lateral loss
+NS/(2E) and radiation loss −L Im⟨F,C_rad F⟩/E. The CSV balance subtracts
+both from αL before rounding. Its magnitude was below 10⁻¹² on both grids.
+For ET A at 70 μm, the two contributions change from 0.2450 and 0.1846
+to 0.2420 and 0.1843. At 500 μm they are 0.0061 and 0.6537 on the finer
+grid. The small balance measures discrete conservation, not grid accuracy.

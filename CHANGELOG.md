@@ -4,6 +4,7 @@
 
 ### Added
 
+- Compare finite thresholds, lateral escape and radiation across cavity sizes.
 - Solve finite square cavities on a staggered grid with open edges.
 - Reproduce Liang 2011 band-edge frequencies and radiation constants with a runnable CSV benchmark.
 - Solve the infinite periodic four-wave spectrum from assembled or supplied coupling matrices.
