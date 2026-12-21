@@ -4,6 +4,7 @@
 
 ### Added
 
+- Find the square-lattice Bragg frequency, effective index and layer overlaps of the fundamental TE mode.
 - Solve for the fundamental bound TE propagation constant and normalized field at a fixed vacuum wavelength.
 - Sample the averaged vertical permittivity profile with optional semi-infinite upper and lower claddings.
 - Define periodic structures with named materials, a shared lattice and layers containing at most one circular inclusion per cell.

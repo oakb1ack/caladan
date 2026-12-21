@@ -5,6 +5,7 @@ from bisect import bisect_right
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from scipy.constants import c
 from scipy.integrate import quad
 from scipy.linalg import eigh_tridiagonal
 from scipy.optimize import brentq
@@ -38,6 +39,45 @@ def solve_te(structure: Structure, wavelength: float) -> TEMode:
     integral of its square over all z equal to one (Liang 2011, Eqs. 15, 22).
     """
     _positive(wavelength, "wavelength")
+    mode, _ = _solve(structure, fixed_k=math.tau / wavelength)
+    return mode
+
+
+@dataclass(frozen=True, slots=True)
+class BraggReference:
+    """Angular frequency (rad/s), effective index and beta error (rad/m)."""
+
+    omega: float
+    effective_index: float
+    residual: float
+    mode: TEMode
+    overlaps: tuple[float, ...]
+    active_overlap: float
+    patterned_overlap: float
+
+
+def solve_bragg(structure: Structure) -> BraggReference:
+    """Find the fundamental TE reference for a square lattice of period a."""
+    u, v = structure.lattice.a1, structure.lattice.a2
+    a = math.hypot(*u)
+    if (
+        not math.isclose(a, math.hypot(*v), rel_tol=1e-12)
+        or abs(u[0] * v[0] + u[1] * v[1]) > 1e-12 * a * a
+    ):
+        raise ValueError("Bragg reference requires a square lattice")
+    target = math.tau / a
+    k = _solve(structure, target=target)
+    # Recompute beta at fixed frequency for an independent residual.
+    mode, overlaps = _solve(structure, fixed_k=k)
+    films = list(zip(structure.layers, overlaps[1:-1], strict=True))
+    active = sum(f for layer, f in films if layer.active)
+    patterned = sum(f for layer, f in films if layer.pattern is not None)
+    return BraggReference(
+        c * k, mode.beta / k, mode.beta - target, mode, overlaps, active, patterned
+    )
+
+
+def _solve(structure: Structure, *, fixed_k=None, target=None):
     layers = structure.layers
     values = [
         structure.epsilon_at(-math.inf),
@@ -52,11 +92,13 @@ def solve_te(structure: Structure, wavelength: float) -> TEMode:
     if peak <= cutoff:
         raise ValueError("no bound TE mode")
 
-    k = math.tau / wavelength
+    # At fixed beta, k = beta / sqrt(s) is largest at cutoff.
+    k = fixed_k if fixed_k is not None else target / math.sqrt(cutoff)
     # Split long films to keep each exact segment below its first sine
     # pole and avoid large hyperbolic factors throughout the root bracket.
     nodes = [0.0]
     eps = []
+    ends = [0]
     for film, layer in zip(films, layers, strict=True):
         start = nodes[-1]
         phase = k * layer.thickness * math.sqrt(max(peak - film, film - cutoff))
@@ -64,11 +106,13 @@ def solve_te(structure: Structure, wavelength: float) -> TEMode:
         for j in range(1, count + 1):
             nodes.append(start + layer.thickness * (j / count))
             eps.append(film)
+        ends.append(len(eps))
     widths = [b - a for a, b in zip(nodes[:-1], nodes[1:], strict=True)]
 
     def matching(s: float):
         # s = (beta/k)^2. Sum outward slopes at each node. A zero
         # eigenvalue enforces slope continuity, including decaying tails.
+        k = fixed_k if fixed_k is not None else target / math.sqrt(s)
         diagonal = [math.sqrt(s - lower)]
         off = []
         for e, d in zip(eps, widths, strict=True):
@@ -89,6 +133,8 @@ def solve_te(structure: Structure, wavelength: float) -> TEMode:
     s = brentq(residual, cutoff, peak, xtol=1e-15)
     if s <= cutoff:
         raise ValueError("no numerically resolved bound TE mode")
+    if target is not None:
+        return target / math.sqrt(s)
     amplitudes = abs(matching(s)[1][:, 0]).tolist()
     bottom_decay = k * math.sqrt(s - lower)
     top_decay = k * math.sqrt(s - upper)
@@ -108,12 +154,22 @@ def solve_te(structure: Structure, wavelength: float) -> TEMode:
             q, k * widths[i]
         )[0]
 
-    power = amplitudes[0] ** 2 / (2 * bottom_decay) + amplitudes[-1] ** 2 / (
-        2 * top_decay
-    )
-    for i in range(len(widths)):
-        power += quad(
-            lambda z: profile(z) ** 2, nodes[i], nodes[i + 1], epsabs=0, epsrel=1e-12
-        )[0]
+    powers = [amplitudes[0] ** 2 / (2 * bottom_decay)]
+    for start, stop in zip(ends[:-1], ends[1:], strict=True):
+        powers.append(
+            sum(
+                quad(
+                    lambda z: profile(z) ** 2,
+                    nodes[i],
+                    nodes[i + 1],
+                    epsabs=0,
+                    epsrel=1e-12,
+                )[0]
+                for i in range(start, stop)
+            )
+        )
+    powers.append(amplitudes[-1] ** 2 / (2 * top_decay))
+    power = sum(powers)
     norm = math.sqrt(power)
-    return TEMode(k * math.sqrt(s), lambda z: profile(z) / norm)
+    mode = TEMode(k * math.sqrt(s), lambda z: profile(z) / norm)
+    return mode, tuple(p / power for p in powers)

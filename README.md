@@ -37,3 +37,17 @@ See the [contribution guide](CONTRIBUTING.md) for development setup, numerical v
 ## Theory and validation
 
 Start with the [mathematical conventions and reference calculation](docs/theory/conventions.md). The [periodic model](docs/theory/liang-2011.md) and [finite-cavity extension](docs/theory/liang-2012.md) describe the planned solvers and their published benchmarks.
+
+### Bragg reference
+
+Run `python examples/bragg.py` for the Liang 2011 Fig. 5(a) field profile at
+filling fraction 0.16. For a square lattice of period a with lossless layers
+and both claddings, `ref = cal.solve_bragg(structure)` finds the fundamental
+TE mode at β = 2π/a. It returns `omega` in rad/s, `effective_index` (βc/ω),
+and `residual` (recomputed β − 2π/a in rad/m). Sample the normalized field
+with `ref.mode.field(z)` in metres.
+
+`ref.overlaps` gives fractions of the integrated squared field in the lower
+cladding, each layer in input order, and the upper cladding. A layer can
+contribute to both `active_overlap` and `patterned_overlap`. These are
+geometric fractions without gain weighting.
