@@ -46,6 +46,8 @@ def solve_periodic(
     if matrix.shape != (4, 4) or not np.isfinite(matrix).all():
         raise ValueError("expected a finite 4 × 4 coupling matrix")
     values, vectors = np.linalg.eig(matrix)
+    if np.linalg.matrix_rank(vectors) < 4:
+        raise ValueError("expected four numerically linearly independent eigenvectors")
     norm = np.linalg.norm(matrix, 2)
     modes = []
     for label, i in zip("ABCD", np.argsort(values.real), strict=True):

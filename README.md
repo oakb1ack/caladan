@@ -107,6 +107,10 @@ in rad/s. The modal loss does not include conversion to material gain.
 
 A through D label increasing frequency at this reference. Within a degenerate
 group compare the span of the unit-norm right eigenvectors (`amplitudes`).
+The solver raises `ValueError` if NumPy reports numerical rank below four
+for the eigenvector matrix. This can occur for defective or nearly defective
+inputs even when each residual is small. The rank check cannot detect every
+defective matrix. See the [spectrum refinement results](docs/theory/conventions.md#periodic-spectrum-refinement).
 Individual phases and labels within the group are arbitrary. The dimensionless
 [normalized residual](docs/theory/conventions.md#evidence-required-for-numerical-changes)
 is zero for the zero matrix.

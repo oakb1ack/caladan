@@ -103,3 +103,40 @@ The last step is 4.57% of the D=15 norm. Increasing quadrature order to 32
 at D=15 changes the matrix by less than 10⁻⁸ m⁻¹. The shrinking differences
 show cutoff sensitivity and do not bound the error at infinite D. These are
 matrix comparisons only. Frequency and loss require the spectrum calculation.
+
+### Periodic spectrum refinement
+
+Use the same triangular hole and double precision as above. For Liang 2011
+Eqs. 19–21, compare modes A–D in frequency order. Each change below is
+the largest absolute change across the four modes for that observable.
+
+| Cutoff D | Quadrature order | Change in ω (rad/s) | Change in power loss (m⁻¹) |
+|---|---|---:|---:|
+| 5 → 10 | 16 | 1.1344 × 10¹² | 1078.83 |
+| 10 → 15 | 16 | 4.0524 × 10¹¹ | 371.37 |
+| 15 | 4 → 8 | 9.7125 × 10⁸ | 0.5660 |
+| 15 | 8 → 16 | 1.4676 × 10⁶ | 0.000971 |
+
+Cutoff dominates the observed changes. Mode B power loss falls from
+790.87 to 723.10 m⁻¹ (8.6%) between D=10 and 15 at order 16. Refine D
+for the intended observable before relying on the default result.
+
+Run this from the repository root with `PYTHONPATH=tests python`.
+
+```python
+import numpy as np
+import caladan as cal
+from test_higher import triangle
+
+guide = triangle()
+ref = cal.solve_bragg(guide)
+for settings in [[(5, 16), (10, 16), (15, 16)], [(15, 4), (15, 8), (15, 16)]]:
+    previous = None
+    for cutoff, order in settings:
+        terms = cal.solve_coupling(guide, cutoff=cutoff, order=order)
+        modes = cal.solve_periodic(terms, ref, basis=("Rx", "Sx", "Ry", "Sy"))
+        values = np.array([(m.omega, m.power_loss) for m in modes])
+        if previous is not None:
+            print(cutoff, order, np.max(abs(values - previous), axis=0), values[1, 1])
+        previous = values
+```

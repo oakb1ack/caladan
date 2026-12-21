@@ -73,9 +73,15 @@ class PeriodicTests(unittest.TestCase):
         modes = cal.solve_periodic(matrix, self.ref, basis=self.basis)
         np.testing.assert_allclose([m.detuning for m in modes], [-2, 2, 2, 2])
         q, _ = np.linalg.qr(np.column_stack([m.amplitudes for m in modes[1:]]))
-        np.testing.assert_allclose(q @ q.conj().T, np.eye(4) - 0.25, atol=1e-14)
+        np.testing.assert_allclose(q @ q.conj().T, np.eye(4) - 0.25, rtol=0, atol=1e-14)
         zero = cal.solve_periodic(np.zeros((4, 4)), self.ref, basis=self.basis)
         self.assertEqual([m.residual for m in zero], [0] * 4)
+
+    def test_defective_matrix(self):
+        matrix = np.diag([1, 1, 2, 3])
+        matrix[0, 1] = 1
+        with self.assertRaisesRegex(ValueError, "linearly independent"):
+            cal.solve_periodic(matrix, self.ref, basis=self.basis)
 
     def test_invalid_inputs(self):
         with self.assertRaisesRegex(ValueError, "basis"):
