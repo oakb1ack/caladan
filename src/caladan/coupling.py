@@ -1,7 +1,7 @@
 """Four-wave coupling in the exp(-i omega t) convention."""
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from functools import cache
 from itertools import product
 
@@ -19,7 +19,7 @@ class Coupling:
 
     direct: np.ndarray
     radiation: np.ndarray
-    orders: dict[tuple[int, int], np.ndarray]
+    orders: dict[tuple[int, int], np.ndarray] = field(default_factory=dict)
 
     @property
     def higher(self) -> np.ndarray:
