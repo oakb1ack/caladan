@@ -76,6 +76,11 @@ class HigherTests(unittest.TestCase):
         self.assertLess(second, first / 2)
         self.assertLess(second, 0.05 * np.linalg.norm(matrices[-1]))
 
+    def test_coupling_without_higher_orders(self):
+        terms = cal.Coupling(np.eye(4), np.zeros((4, 4)))
+        self.assertEqual(terms.orders, {})
+        np.testing.assert_array_equal(terms.higher, np.zeros((4, 4)))
+
     def test_disabled_and_invalid_cutoff(self):
         np.testing.assert_array_equal(
             cal.solve_coupling(triangle(), cutoff=0).higher, np.zeros((4, 4))
