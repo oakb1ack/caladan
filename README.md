@@ -1,18 +1,19 @@
 # Caladan
 
-Caladan is a Rust library with a Python interface for modeling periodic optical structures in photonic crystal surface-emitting lasers (PCSELs). This first version calculates relative permittivity Fourier coefficients. Finite-cavity coupled-wave theory, gain dynamics, threshold and beam calculations are planned.
+Caladan is a Python library for modeling periodic optical structures in photonic crystal surface-emitting lasers (PCSELs). This first version calculates relative permittivity Fourier coefficients. Finite-cavity coupled-wave theory, gain dynamics, threshold and beam calculations are planned.
 
 ## Run the example
 
-With stable Rust, Python 3.10–3.14 and uv installed, run from the repository root:
+From the repository root, use Python 3.10–3.14 to install Caladan and its SciPy dependency in a virtual environment.
 
 ```sh
-uv venv
-uv pip install .
-.venv/bin/python examples/circular_hole.py
+python -m venv .venv
+source .venv/bin/activate
+python -m pip install .
+python examples/circular_hole.py
 ```
 
-The [example](examples/circular_hole.py) prints the cell average and two higher harmonics for an illustrative GaAs slab with air holes. Change the hole radius to explore how the coefficients vary.
+The [example](examples/circular_hole.py) prints the cell average and two higher harmonics for an illustrative GaAs slab with air holes. The average should be approximately 9.650808. Increase the hole radius to see how replacing GaAs with air lowers that value.
 
 ## Geometry and conventions
 
@@ -22,16 +23,6 @@ The [example](examples/circular_hole.py) prints the cell average and two higher 
 - Materials are nonmagnetic with constant real or complex index and relative permittivity ε = n². With time dependence exp(−iωt), positive imaginary index denotes attenuation. The optional `active=True` flag only labels a layer.
 - `structure.epsilon_fourier(layer, m, n)` returns the cell average of ε(r) exp(−iG·r), where G = m b₁ + n b₂ and aᵢ·bⱼ = 2πδᵢⱼ. For a centered disk of radius R, the nonzero harmonics equal the permittivity contrast times the disk area fraction times 2J₁(|G|R)/(|G|R).
 
-## Development
+## Contributing
 
-After changing Rust code, rebuild the Python extension before running Python tests.
-
-```sh
-source .venv/bin/activate
-uv pip install 'maturin>=1.9,<2'
-maturin develop
-python -m unittest discover -s tests -v
-cargo test --workspace
-cargo fmt --check
-cargo clippy --workspace --all-targets -- -D warnings
-```
+See the [contribution guide](CONTRIBUTING.md) for development setup, numerical validation and review expectations. The [glossary](GLOSSARY.md) defines the physical terms used here. The [changelog](CHANGELOG.md) tracks user-visible changes.

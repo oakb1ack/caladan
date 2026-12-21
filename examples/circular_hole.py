@@ -1,4 +1,5 @@
 """Relative permittivity harmonics for an illustrative square-lattice slab."""
+
 import caladan as cal
 
 gaas = cal.Material(name="GaAs", n=3.5)

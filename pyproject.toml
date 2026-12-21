@@ -1,11 +1,11 @@
 [build-system]
-requires = ["maturin>=1.9,<2"]
-build-backend = "maturin"
+requires = ["hatchling>=1.24"]
+build-backend = "hatchling.build"
 
 [project]
 name = "caladan"
-dynamic = ["version"]
+version = "0.1.0"
+description = "Periodic optical structures for coupled-wave modeling of PCSELs"
+readme = "README.md"
 requires-python = ">=3.10"
-
-[tool.maturin]
-manifest-path = "crates/caladan-python/Cargo.toml"
+dependencies = ["scipy>=1.10"]

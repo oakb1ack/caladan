@@ -1,4 +1,7 @@
-/target/
 /.venv/
 __pycache__/
-*.so
+*.py[cod]
+/dist/
+.ruff_cache/
+.pytest_cache/
+/target/

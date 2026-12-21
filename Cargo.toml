@@ -1,3 +1,0 @@
-[workspace]
-members = ["crates/caladan-core", "crates/caladan-python"]
-resolver = "3"
