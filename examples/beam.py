@@ -29,7 +29,7 @@ def mode_a(shape, sections):
 
 def beam(terms, mode, samples):
     theta = np.radians(np.linspace(-2, 2, samples))
-    return cal.solve_far_field(terms, mode, LENGTH, theta, theta)
+    return cal.solve_far_field(terms, mode, theta, theta)
 
 
 def write_map(writer, shape):

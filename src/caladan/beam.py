@@ -82,16 +82,16 @@ def _transform(angles, wavenumber, step, n):
 def solve_far_field(
     coefficients: Coupling,
     mode: FiniteMode,
-    length: float,
     theta_x,
     theta_y,
 ) -> FarField:
-    """Transform the emitted field of a mode on a square of side length (m).
+    """Transform the emitted field of a mode over its square aperture.
 
     The angles are measured from the surface normal in the xz and yz planes.
     The emitted field is constant over each cell of the finite solution.
     """
-    _positive(length, "length")
+    length = mode.length
+    _positive(length, "mode length")
     theta_x = _angles(theta_x, "theta_x")
     theta_y = _angles(theta_y, "theta_y")
     if coefficients.waves is None or coefficients.wavenumber is None:

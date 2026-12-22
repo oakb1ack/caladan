@@ -134,13 +134,17 @@ threshold loss αL. Refine `sections` to check grid convergence. See the
 ```python
 import numpy as np
 
+bands = cal.solve_periodic(terms, reference, basis=("Rx", "Sx", "Ry", "Sy"))
+target = 70e-6 * (bands[0].detuning - 1j * bands[0].amplitude_loss)
+(mode,) = cal.solve_finite(terms, 70e-6, sections=14, target=target)
 theta = np.radians(np.linspace(-2, 2, 201))
-beam = cal.solve_far_field(terms, modes[0], 70e-6, theta, theta)
+beam = cal.solve_far_field(terms, mode, theta, theta)
 print(beam.intensity.max(), np.degrees(beam.divergence()))
 ```
 
-`solve_far_field` needs `terms` from `solve_coupling` and the side length used
-for the mode. `beam.x` and `beam.y` are the complex Ex and Ey amplitudes,
+The target is the band edge of mode A, so the solver returns the cavity mode
+nearest to it. `solve_far_field` needs `terms` from `solve_coupling` and uses
+the side length stored in `mode.length`. `beam.x` and `beam.y` are the complex Ex and Ey amplitudes,
 indexed [theta_y, theta_x], with a shared scale. `divergence()` returns the
 full widths between the outermost half-maximum points of the two central
 cuts. See the [conventions and checks](docs/theory/liang-2012.md#vector-far-fields).

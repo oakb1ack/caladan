@@ -36,9 +36,9 @@ def guide():
     )
 
 
-def uniform_mode(fields):
+def uniform_mode(fields, length):
     fields = np.asarray(fields, dtype=complex)
-    return cal.FiniteMode(0j, (), fields, 0.0)
+    return cal.FiniteMode(0j, (), fields, 0.0, length)
 
 
 def synthetic(waves, wavenumber=6e6):
@@ -56,7 +56,7 @@ class WaveTests(unittest.TestCase):
         self.assertAlmostEqual(terms.wavenumber / k, 1)
         q = k * math.sqrt(device.epsilon_fourier(1, 0, 0).real)
         bottom, top = 0.2 * a, 0.6 * a
-        # Reference: Liang 2012 Eqs. 20a-20b of Y. Liang's thesis Eqs. 3.20a-3.20b.
+        # Reference: Y. Liang's thesis (Kyoto University, 2013), Eqs. 3.20a-3.20b.
         real, imag = (
             quad(
                 lambda z, f=f: ref.mode.field(z) * f(q * (top - z)),
@@ -116,7 +116,7 @@ class TransformTests(unittest.TestCase):
         theta_x = np.array([-0.11, 0.0, 0.07])
         theta_y = np.array([-0.05, 0.13])
         beam = cal.solve_far_field(
-            synthetic(waves, k), uniform_mode(fields), length, theta_x, theta_y
+            synthetic(waves, k), uniform_mode(fields, length), theta_x, theta_y
         )
         nodes, weights = np.polynomial.legendre.leggauss(12)
         h = length / n
@@ -149,7 +149,7 @@ class TransformTests(unittest.TestCase):
         fields[0] = 1
         theta = np.linspace(-0.03, 0.03, 1201)
         beam = cal.solve_far_field(
-            synthetic(waves, k), uniform_mode(fields), length, theta, theta
+            synthetic(waves, k), uniform_mode(fields, length), theta, theta
         )
         # Reference: sinc^2 half maximum at k tan(theta) L / 2 = 1.39155738.
         expected = 2 * math.atan(2 * 1.39155737825151 / (k * length))
@@ -158,24 +158,24 @@ class TransformTests(unittest.TestCase):
 
     def test_invalid_inputs(self):
         terms = synthetic(np.ones((2, 4)))
-        mode = uniform_mode(np.ones((4, 2, 2)))
+        mode = uniform_mode(np.ones((4, 2, 2)), 1e-5)
         good = np.linspace(-0.01, 0.01, 5)
         zero = np.zeros((4, 4))
         for bad in [
-            (cal.Coupling(zero, zero), mode, 1e-5, good, good),
-            (terms, mode, 0, good, good),
-            (terms, mode, 1e-5, [], good),
-            (terms, mode, 1e-5, good, [np.nan]),
-            (terms, mode, 1e-5, good, [2.0]),
-            (terms, mode, 1e-5, np.ones((2, 2)), good),
-            (synthetic(np.zeros((2, 4))), mode, 1e-5, good, good),
+            (cal.Coupling(zero, zero), mode, good, good),
+            (terms, uniform_mode(np.ones((4, 2, 2)), 0), good, good),
+            (terms, mode, [], good),
+            (terms, mode, good, [np.nan]),
+            (terms, mode, good, [2.0]),
+            (terms, mode, np.ones((2, 2)), good),
+            (synthetic(np.zeros((2, 4))), mode, good, good),
         ]:
             with self.assertRaises(ValueError):
                 cal.solve_far_field(*bad)
         with self.assertRaises(ValueError):
-            cal.solve_far_field(terms, mode, 1e-5, good / 100, good / 100).divergence()
+            cal.solve_far_field(terms, mode, good / 100, good / 100).divergence()
         with self.assertRaises(ValueError):
-            cal.solve_far_field(terms, mode, 1e-5, good + 1e-3, good).divergence()
+            cal.solve_far_field(terms, mode, good + 1e-3, good).divergence()
 
 
 class LiangBeamTests(unittest.TestCase):
@@ -197,7 +197,7 @@ class LiangBeamTests(unittest.TestCase):
 
     def beam(self, shape, n=28, samples=201):
         theta = np.radians(np.linspace(-2, 2, samples))
-        return cal.solve_far_field(*self.modes[shape, n], LENGTH, theta, theta)
+        return cal.solve_far_field(*self.modes[shape, n], theta, theta)
 
     def test_circular_azimuthal_ring(self):
         beam = self.beam("CC")

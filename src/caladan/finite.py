@@ -14,13 +14,14 @@ from .geometry import _positive
 class FiniteMode:
     """Dimensionless (δ − iα)L, face arrays, cell averages and relative residual.
 
-    Components are Rx, Sx, Ry, Sy. Each array uses [y, x] indexing.
+    length is the side of the square in metres. Components are Rx, Sx, Ry, Sy. Each array uses [y, x] indexing.
     """
 
     value: complex
     faces: tuple[np.ndarray, ...]
     fields: np.ndarray
     residual: float
+    length: float
 
 
 def solve_finite(
@@ -82,5 +83,6 @@ def solve_finite(
             np.pad(ry, ((1, 0), (0, 0))),
             np.pad(sy, ((0, 1), (0, 0))),
         )
-        modes.append(FiniteMode(value, faces, cells.reshape(4, n, n), residual))
+        fields = cells.reshape(4, n, n)
+        modes.append(FiniteMode(value, faces, fields, residual, length))
     return tuple(modes)
