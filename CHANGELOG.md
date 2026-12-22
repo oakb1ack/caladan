@@ -4,6 +4,7 @@
 
 ### Added
 
+- License Caladan under MIT.
 - Compute polarization-resolved far fields and divergence of finite-cavity modes. `solve_coupling` also returns the emitted wave amplitudes.
 - Reproduce Liu and Fan Figs. 7–8 transmission peaks with an optional S4 benchmark.
 - Compare Γ-point resonance splitting with Fan and Joannopoulos Fig. 4 and Meep in a runnable benchmark.
@@ -22,5 +23,5 @@
 
 ### Changed
 
-- Comparisons with published results now live in `benchmarks/`, one directory per paper. See `benchmarks/README.md` for how to run them. The solver guide moved from the README to `docs/usage.md`.
+- Comparisons with published results now live in `benchmarks/`, one directory per paper. See `benchmarks/README.md` for how to run them.
 - Caladan now uses Python and SciPy. Contributors can install the project with `python -m pip install -e .` without building a Rust extension.

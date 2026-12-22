@@ -55,7 +55,15 @@ target = length * (band.detuning - 1j * band.amplitude_loss)
 print(f"threshold loss {-mode.value.imag / length / 100:.1f} /cm")
 ```
 
-The [usage guide](docs/usage.md) covers each solver. Shorter scripts are in [`examples/`](examples).
+More scripts are in [`examples/`](examples). Each function's docstring gives its inputs, units and assumptions.
+
+## Conventions
+
+- Lengths are in metres. Layers run bottom to top.
+- Fields vary as exp(−iωt), so a positive imaginary index means loss.
+- Coupled waves are ordered Rx, Sx, Ry, Sy.
+- Finite-cavity eigenvalues are (δ − iα)L, so the threshold loss αL is `-mode.value.imag`.
+- `epsilon_fourier(layer, m, n)` averages ε(r) exp(−iG·r) over a cell. Liang's papers use the opposite sign. `liang_indices` converts between them.
 
 ## Validation
 
@@ -70,10 +78,10 @@ Each [benchmark](benchmarks) keeps its script, recorded data and write-up togeth
 
 Caladan is suited to low-contrast semiconductor PCSELs. Do not rely on its radiative loss for high-contrast slabs in air.
 
-## Documentation
+## Contributing
 
-- [Usage guide](docs/usage.md)
-- [Conventions and numerical validation](docs/conventions.md)
-- [Glossary](docs/glossary.md)
-- [Contributing](CONTRIBUTING.md)
-- [Changelog](CHANGELOG.md)
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and review expectations.
+
+## License
+
+[MIT](LICENSE)
