@@ -4,6 +4,7 @@
 
 ### Added
 
+- Reproduce Liu and Fan Figs. 7–8 transmission peaks with an optional S4 benchmark.
 - Compare Γ-point resonance splitting with Fan and Joannopoulos Fig. 4 and Meep in a runnable benchmark.
 - Compare finite thresholds, lateral escape and radiation across cavity sizes.
 - Solve finite square cavities on a staggered grid with open edges.
