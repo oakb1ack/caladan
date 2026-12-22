@@ -108,9 +108,13 @@ class RecordedTests(unittest.TestCase):
 
     def test_caladan_rows_are_current(self):
         for radius in (0.05, 0.20):
-            for branch, (frequency, _) in fan.caladan_modes(radius, 15).items():
+            for branch, (frequency, q) in fan.caladan_modes(radius, 15).items():
                 recorded_value = self.frequency("caladan", 15, radius, branch)
                 self.assertAlmostEqual(frequency, recorded_value, delta=1e-7)
+                if branch.startswith("doublet"):
+                    recorded_q = float(self.rows["caladan", 15, radius, branch]["q"])
+                    # Why: The CSV keeps four significant digits of Q.
+                    self.assertAlmostEqual(q / recorded_q, 1, delta=1e-3)
 
     def test_four_wave_breakdown(self):
         def error(radius, branch):
