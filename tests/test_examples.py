@@ -1,21 +1,23 @@
 """Run the public examples and README quick start as users do."""
 
-import math
+import importlib.util
 import re
 import subprocess
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXAMPLES = ROOT / "examples"
+MATPLOTLIB = importlib.util.find_spec("matplotlib") is not None
 
 
-def run_python(source, *args, timeout=120):
+def run_python(source, *args, cwd=ROOT, check=True, timeout=120):
     return subprocess.run(
         [sys.executable, str(source), *args],
-        cwd=ROOT,
-        check=True,
+        cwd=cwd,
+        check=check,
         capture_output=True,
         text=True,
         timeout=timeout,
@@ -37,13 +39,22 @@ class ExampleTests(unittest.TestCase):
         match = re.search(r"threshold (?:power )?loss ([\d.]+) /cm", result.stdout)
         self.assertIsNotNone(match, result.stdout)
         threshold_loss = float(match.group(1))
-        self.assertTrue(math.isfinite(threshold_loss), result.stdout)
-        self.assertGreater(threshold_loss, 0.0, result.stdout)
+        # Why: 0.2 /cm allows a rounding step but not a change of numerical method.
+        self.assertAlmostEqual(threshold_loss, 100.6, delta=0.2)
 
     def test_every_example_script(self):
         scripts = sorted(EXAMPLES.glob("*.py"))
         self.assertTrue(scripts, "No example scripts were found")
-        outputs = {script.name: run_python(script).stdout for script in scripts}
+        outputs = {}
+        # Why: Some scripts save a figure in the working directory by default.
+        with tempfile.TemporaryDirectory() as directory:
+            for script in scripts:
+                with self.subTest(script=script.name):
+                    result = run_python(script, cwd=directory, check=False)
+                    if not MATPLOTLIB and "needs matplotlib" in result.stderr:
+                        self.skipTest("Matplotlib is not installed")
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    outputs[script.name] = result.stdout
         self.assertIn("bragg.py", outputs)
         self.assertIn("far_field.py", outputs)
         self.assertIn("circular_hole.py", outputs)
@@ -60,14 +71,8 @@ class ExampleTests(unittest.TestCase):
         self.assertLessEqual(float(circular.group(1)), 0.01)
         self.assertGreaterEqual(float(triangular.group(1)), 0.90)
 
+    @unittest.skipUnless(MATPLOTLIB, "Matplotlib is not installed")
     def test_far_field_plot_is_saved_when_matplotlib_is_available(self):
-        try:
-            import matplotlib  # noqa: F401
-        except ImportError:
-            self.skipTest("Matplotlib is not installed")
-
-        import tempfile
-
         with tempfile.TemporaryDirectory() as directory:
             image = Path(directory) / "far-field.png"
             run_python(EXAMPLES / "far_field.py", str(image))
