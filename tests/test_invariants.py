@@ -35,7 +35,14 @@ class InvariantTests(unittest.TestCase):
     def setUpClass(cls):
         side = PERIOD * math.sqrt(0.64 / math.sqrt(3))
         cls.hole = cal.EquilateralTriangle(side, cal.Material("air", 1))
-        cls.device = liang_2011(cls.hole)
+        guide = liang_2011(cls.hole)
+        # Why: Unequal claddings keep the stack free of a mirror plane.
+        cls.device = cal.Structure(
+            guide.lattice,
+            guide.layers,
+            lower=guide.lower,
+            upper=cal.Material("top cladding", 3.2),
+        )
         cls.terms = cal.solve_coupling(cls.device)
         cls.values = spectrum(cls.device, cls.terms)
 
@@ -87,6 +94,12 @@ class InvariantTests(unittest.TestCase):
             self.device, lattice=cal.Lattice(lattice.a2, lattice.a1)
         )
         self.assert_rates_close(spectrum(swapped), self.values)
+
+    def test_quarter_turn_of_the_lattice_under_a_triangle(self):
+        # Why: This equals turning the hole by -90 degrees.
+        lattice = cal.Lattice((0, PERIOD), (-PERIOD, 0))
+        turned = structure_like(self.device, lattice=lattice)
+        self.assert_rates_close(spectrum(turned), self.values)
 
     def test_rotate_circular_device_by_45_degrees(self):
         circular = liang_2011()
