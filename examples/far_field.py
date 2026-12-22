@@ -44,11 +44,15 @@ def far_field(hole):
 
 
 def plot(beams, path):
-    import matplotlib
+    try:
+        import matplotlib
 
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-    from matplotlib.colors import LinearSegmentedColormap
+        matplotlib.use("Agg")
+        import matplotlib.pyplot as plt
+        from matplotlib.colors import LinearSegmentedColormap
+    except ImportError:
+        print("matplotlib is not installed; skipping plot.")
+        return
 
     ramp = ["#ffffff", "#cce3fd", "#84b9f3", "#338ced", "#1b64be", "#0e3d7e"]
     colors = LinearSegmentedColormap.from_list("intensity", ramp)
@@ -68,14 +72,14 @@ def plot(beams, path):
             rasterized=True,
         )
         axis.set_title(f"{name.capitalize()} holes", fontsize=11)
-        axis.set_xlabel("θx (degrees)", color="#666666")
+        axis.set_xlabel("theta x (degrees)", color="#666666")
         axis.set_aspect("equal")
         axis.set_xticks(range(-2, 3))
         axis.set_yticks(range(-2, 3))
         axis.tick_params(colors="#666666", length=0)
         for spine in axis.spines.values():
             spine.set_color("#c2c2c2")
-    axes[0].set_ylabel("θy (degrees)", color="#666666")
+    axes[0].set_ylabel("theta y (degrees)", color="#666666")
     bar = figure.colorbar(image, ax=axes, shrink=0.85, ticks=[0, 0.5, 1])
     bar.set_label("intensity / peak", color="#666666")
     bar.outline.set_visible(False)
