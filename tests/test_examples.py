@@ -57,12 +57,42 @@ class ExampleTests(unittest.TestCase):
         self.assertLessEqual(float(circular.group(1)), 0.01)
         self.assertGreaterEqual(float(triangular.group(1)), 0.90)
 
-    def test_far_field_plot_is_optional(self):
+    def test_far_field_plot_is_saved_when_matplotlib_is_available(self):
         try:
             import matplotlib  # noqa: F401
         except ImportError:
-            result = run_python(EXAMPLES / "far_field.py", "unused.png")
-            self.assertIn("matplotlib is not installed", result.stdout)
+            self.skipTest("Matplotlib is not installed")
+
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as directory:
+            image = Path(directory) / "far-field.png"
+            run_python(EXAMPLES / "far_field.py", str(image))
+            self.assertTrue(image.is_file())
+            self.assertGreater(image.stat().st_size, 0)
+
+    def test_far_field_plot_is_optional_without_matplotlib(self):
+        script = EXAMPLES / "far_field.py"
+        blocker = (
+            "import builtins, runpy, sys\n"
+            "original_import = builtins.__import__\n"
+            "def blocked_import(name, *args, **kwargs):\n"
+            "    if name == 'matplotlib' or name.startswith('matplotlib.'):\n"
+            "        raise ImportError('blocked for optional-dependency test')\n"
+            "    return original_import(name, *args, **kwargs)\n"
+            "builtins.__import__ = blocked_import\n"
+            f"sys.argv = [{str(script)!r}, 'unused.png']\n"
+            f"runpy.run_path({str(script)!r}, run_name='__main__')\n"
+        )
+        result = subprocess.run(
+            [sys.executable, "-c", blocker],
+            cwd=ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=30,
+        )
+        self.assertIn("matplotlib is not installed; skipping plot.", result.stdout)
 
 
 if __name__ == "__main__":
