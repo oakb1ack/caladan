@@ -33,9 +33,9 @@ class ExampleTests(unittest.TestCase):
             text=True,
             timeout=30,
         )
-        match = re.search(r"threshold loss ([\d.]+) /cm", result.stdout)
+        match = re.search(r"threshold (?:power )?loss ([\d.]+) /cm", result.stdout)
         self.assertIsNotNone(match, result.stdout)
-        self.assertAlmostEqual(float(match.group(1)), 47.5, delta=0.1)
+        self.assertAlmostEqual(float(match.group(1)), 95.1, delta=0.1)
 
     def test_every_example_script(self):
         scripts = sorted(EXAMPLES.glob("*.py"))
