@@ -1,11 +1,14 @@
 """Run the public examples and README quick start as users do."""
 
 import importlib.util
+import os
 import re
 import subprocess
 import sys
 import tempfile
 import unittest
+from concurrent.futures import ThreadPoolExecutor
+from functools import partial
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,6 +21,8 @@ def run_python(source, *args, cwd=ROOT, check=True, timeout=120):
         [sys.executable, str(source), *args],
         cwd=cwd,
         check=check,
+        # Why: BLAS threads of scripts that run side by side compete for the cores.
+        env=os.environ | {"OPENBLAS_NUM_THREADS": "1"},
         capture_output=True,
         text=True,
         timeout=timeout,
@@ -48,9 +53,11 @@ class ExampleTests(unittest.TestCase):
         outputs = {}
         # Why: Some scripts save a figure in the working directory by default.
         with tempfile.TemporaryDirectory() as directory:
-            for script in scripts:
+            run = partial(run_python, cwd=directory, check=False)
+            with ThreadPoolExecutor(4) as pool:
+                results = list(pool.map(run, scripts))
+            for script, result in zip(scripts, results, strict=True):
                 with self.subTest(script=script.name):
-                    result = run_python(script, cwd=directory, check=False)
                     if not MATPLOTLIB and "needs matplotlib" in result.stderr:
                         self.skipTest("Matplotlib is not installed")
                     self.assertEqual(result.returncode, 0, result.stderr)
