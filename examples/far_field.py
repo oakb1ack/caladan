@@ -40,7 +40,7 @@ def far_field(hole):
     target = LENGTH * (band.detuning - 1j * band.amplitude_loss)
     (mode,) = cal.solve_finite(terms, LENGTH, sections=28, target=target)
     theta = np.radians(np.linspace(-2, 2, 201))
-    return mode, cal.solve_far_field(terms, mode, theta, theta)
+    return mode, cal.solve_far_field(mode, theta, theta)
 
 
 def plot(beams, path):
@@ -89,7 +89,7 @@ def main():
         mode, beam = far_field(hole)
         center = beam.intensity[100, 100]
         width, height = np.degrees(beam.divergence())
-        print(f"{name}: threshold loss {-mode.value.imag / LENGTH / 100:.1f} /cm")
+        print(f"{name}: threshold power loss {mode.power_loss / 100:.1f} /cm")
         print(f"  on-axis intensity / peak {center:.2f}")
         print(f"  divergence {width:.2f} x {height:.2f} degrees")
         beams[name] = beam
