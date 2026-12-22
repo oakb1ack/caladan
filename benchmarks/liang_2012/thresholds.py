@@ -4,9 +4,9 @@ import csv
 import sys
 
 import numpy as np
-from finite import structure
 
 import caladan as cal
+from benchmarks.liang_2012.device import structure
 
 # Reference: Liang 2012 Table 2, in A-D order at 70 μm.
 TABLE = {"CC": (0.23, 0.52, 2.18, 2.18), "ET": (0.43, 0.57, 2.08, 2.01)}

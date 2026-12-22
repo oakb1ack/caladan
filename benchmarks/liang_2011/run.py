@@ -1,4 +1,4 @@
-"""Write Liang 2011 CWT comparisons to stdout. See docs/theory/liang-2011.md."""
+"""Write Liang 2011 CWT comparisons to stdout. See README.md."""
 
 import csv
 import math

@@ -1,7 +1,7 @@
 """Fan and Joannopoulos (2002) Fig. 4: the four folded TE modes at Gamma.
 
-Run from the repository root. Without options, recompute Caladan and reuse the
-recorded Meep rows. See docs/theory/fan-2002.md.
+Run `python -m benchmarks.fan_2002.run` from the repository root to recompute
+Caladan and reuse the recorded Meep rows. See README.md in this directory.
 """
 
 import argparse
@@ -12,10 +12,12 @@ from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
-from records import table, write
 from scipy.constants import c
 
 import caladan as cal
+from benchmarks.records import table, write
+
+HERE = Path(__file__).parent
 
 RADII = (0.0, 0.05, 0.10, 0.15, 0.20)
 BRANCHES = ("doublet_x", "doublet_y", "singlet_minus", "singlet_plus")
@@ -178,7 +180,7 @@ def caladan_rows():
 def digitized():
     return {
         (float(r["radius"]), r["branch"]): float(r["frequency"])
-        for r in table("fan-2002-digitized.csv")
+        for r in table(HERE / "digitized.csv")
     }
 
 
@@ -308,14 +310,14 @@ def main():
     else:
         meep = [
             r
-            for r in table("fan-2002.csv")
+            for r in table(HERE / "results.csv")
             if r["source"] == "meep" and r["branch"] in BRANCHES
         ]
     rows = compare(meep + caladan_rows())
     args.output.mkdir(parents=True, exist_ok=True)
-    write(args.output / "fan-2002.csv", rows)
+    write(args.output / "results.csv", rows)
     try:
-        plot(rows, args.output / "fan-2002.svg")
+        plot(rows, args.output / "figure.svg")
     except ImportError:
         print("matplotlib is not installed; wrote the CSV without the overlay")
 

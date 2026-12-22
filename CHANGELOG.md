@@ -22,4 +22,5 @@
 
 ### Changed
 
+- Comparisons with published results now live in `benchmarks/`, one directory per paper. See `benchmarks/README.md` for how to run them. The solver guide moved from the README to `docs/usage.md`.
 - Caladan now uses Python and SciPy. Contributors can install the project with `python -m pip install -e .` without building a Rust extension.

@@ -1,0 +1,58 @@
+# Liang et al. (2011): infinite periodic PCSELs
+
+This compares Caladan with the coupled-wave (CWT) curves in [Liang et al., 2011, arXiv:1107.1772v1](https://arxiv.org/pdf/1107.1772), for circular (CC), equilateral (ET) and right-isosceles (RIT) holes. Equation and figure numbers refer to that version.
+
+**Result.** All 18 fill-factor points agree within the reading error. In the separate cutoff sweep, frequencies sit 0.000079–0.000104 above Fig. 6, beyond its reading error. The cause is unresolved.
+
+## Reference device
+
+Figure 1 and Table I describe a square lattice with period a = 295 nm, vertical air holes and a single guided TE mode near the second-order Γ point. Section III sets the air and host relative permittivities to 1 and 12.7449. Use the following layers in Caladan order, increasing z. Material inputs take the square root of each relative permittivity.
+
+| Layer | Thickness | Relative permittivity |
+|---|---:|---:|
+| p-AlGaAs | semi-infinite | 11.0224 |
+| GaAs | 0.2a | 12.7449 |
+| Patterned GaAs | 0.4a | f + (1−f)12.7449 |
+| Active | 0.3a | 12.8603 |
+| n-AlGaAs | semi-infinite | 11.0224 |
+
+Here f is the air area fraction. At f = 0.16 the patterned layer average is 10.865716. Use that average only for the vertical guide. Retain the patterned distribution for scattering. The [2012 structure](../liang_2012/README.md) has different spacers, indices and active thickness, even at the same period and filling fraction.
+
+## From the guide to the four modes
+
+1. **Vertical problem**. Solve Eq. 15 in the averaged guide with decaying tails. Vary frequency until the fundamental propagation constant equals β₀ = 2π/a. This determines the Bragg reference. Figure 5(a) shows the guided profile. Equations 20–22 distinguish the detuning, index-weighted modal gain and normalization integral.
+2. **Harmonics**. Equations 8–14 distinguish four basic waves, the radiating zero order and all remaining orders. Retain complex phases for the equilateral and right-isosceles holes in Fig. 2. See the [index conversion](../../docs/conventions.md).
+3. **Direct and radiation terms**. In Eqs. 19 and 23 the ±2 harmonics couple counterpropagating waves, weighted by the patterned-layer overlap. Equations 24–27 and 38–39 describe scattering into the zero order and back. The outgoing Green function in Eq. 26b is an approximation. Retain the complex radiation amplitudes for later beam reconstruction.
+4. **Higher orders**. Orthogonal TE basic waves couple through intermediate orders. Equations 28–37 resolve their vertical response. Reusing the fundamental profile for every order loses the stronger confinement illustrated in Fig. 5(c). Truncate the intermediate indices in a square, |m|, |n| ≤ D. Differences with a basic index can require coefficients out to D + 1.
+5. **Spectrum**. Assemble Eq. 19 in the paper basis, keeping the three contributions inspectable. Solve the complex four-dimensional problem for δ + iα. Use Eq. 20 near Bragg to recover frequency. Label A through D by increasing frequency at the reference point. Track degenerate subspaces together.
+
+## Benchmark
+
+From the repository root, run `python -m benchmarks.liang_2011.run > liang.csv`.
+The [saved run](results.csv) uses the stack above and the default quadrature.
+Each row gives frequency ωa/(2πc), radiation constant 2α in cm⁻¹ (power
+loss in m⁻¹ divided by 100), the corresponding CWT readings and signed
+errors (Caladan minus reading). Use absolute errors near cancellation.
+
+Readings use the filled blue A and red B symbols and connecting lines on pages
+8–9 of the linked v1 PDF rendered at 1700 pixels high. Linear interpolation
+between ticks gives about 0.000063 per pixel in Fig. 8 and 1.9 cm⁻¹ per
+pixel in Fig. 7. Allowing roughly three pixels for marker centres, overlap
+and rounding gives ±0.0002 and ±6 cm⁻¹. In Fig. 6 the corresponding bounds
+are ±0.00006 and ±2.5 cm⁻¹. These are reading estimates, not solver tolerances.
+Open symbols are independent 3D-FDTD results. Eq. 40 converts their Q to
+β₀/Q, so they are excluded from the CWT comparison. Fig. 9 explains the
+cancellation and supplies no extra data.
+
+At D = 10 all 18 fill rows fall within those reading bounds. The largest
+absolute errors are 0.000167 (CC B at 0.10) and 3.97 cm⁻¹ (ET B at 0.10).
+Only CC cancels to numerical precision. A plotted zero for a triangle can
+hide small positive loss.
+
+The separate RIT cutoff sweep shows a systematic discrepancy. Frequencies
+exceed Fig. 6 by 0.000079–0.000104 at D = 5, 10 and 12, beyond its reading
+bound. The cause is unresolved. Both frequencies increase by about 0.00012
+from 5 to 10 and by less than 0.000047 from 10 to 15. Over the same steps
+A loss rises from 110.19 to 120.98 to 124.69 cm⁻¹ and B falls from 10.29
+to 7.91 to 7.23 cm⁻¹. Increasing D does not remove the frequency offset.
+Fig. 6 ends at 12, so the D = 15 comparison fields are empty.

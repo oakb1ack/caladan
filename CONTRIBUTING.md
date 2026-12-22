@@ -18,9 +18,9 @@ On Windows PowerShell, activate with `.venv\Scripts\Activate.ps1`.
 
 ## Make the result reviewable
 
-- Solve one problem per PR. Keep the implementation, tests, example and documentation for that problem together. Send unrelated cleanup separately.
+- Solve one problem per PR. Keep the implementation, tests, example and documentation for that problem together. Put comparisons with published results in `benchmarks/<paper>/`, with their script, data and write-up. Send unrelated cleanup separately.
 - Use the simplest implementation you can explain. Check for redundant passes over arrays, unnecessary copies and special cases that an existing operation already handles. Support performance claims with a reproducible workload and measurements.
-- Document public inputs, units, assumptions and return values. Follow the [project conventions](README.md#geometry-and-conventions). Reject invalid inputs with an actionable message.
+- Document public inputs, units, assumptions and return values. Follow the [project conventions](docs/usage.md#geometry-and-conventions). Reject invalid inputs with an actionable message.
 - Test behavior through the public interface. For a bug fix, show a case that fails before the change and passes afterward. Run any examples you change and inspect their output.
 - For a numerical change, cite the relevant equation or derive the expected result independently. Record the inputs, expected and observed values, and why the error tolerance is appropriate. If the method depends on a grid or truncation, show how the error changes with refinement.
 - Read the full diff, including generated code. You are responsible for explaining each change and checking its results.
@@ -41,7 +41,7 @@ Use `ruff format .` to apply formatting and inspect the diff. Add a single entry
 
 Open a pull request targeting `main`. Include enough information for a reviewer to reproduce the result. Call out any untested cases. Incomplete verification or unexplained changes can delay review. Resolve review conversations and wait for the required **PR checks** before merging.
 
-For solver changes, follow the [numerical validation requirements](docs/theory/conventions.md#evidence-required-for-numerical-changes).
+For solver changes, follow the [numerical validation requirements](docs/conventions.md#evidence-required-for-numerical-changes).
 
 ## Python comments
 

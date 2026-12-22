@@ -1,15 +1,11 @@
 """Liu and Fan (2012) Figs. 7-8 transmission peaks of the r = 0.2a slab."""
 
-import sys
 import unittest
-from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
-
-import liu_2012 as liu
-from records import table
+from benchmarks.liu_2012 import run as liu
+from benchmarks.records import table
 
 
 class FitTests(unittest.TestCase):
@@ -29,7 +25,7 @@ class FitTests(unittest.TestCase):
 
 class RecordedTests(unittest.TestCase):
     def test_power_is_conserved(self):
-        rows = table("liu-2012-spectrum.csv")
+        rows = table(liu.HERE / "spectrum.csv")
         self.assertEqual({r["solver"] for r in rows}, {"S4"})
         frequency = [float(r["frequency"]) for r in rows]
         self.assertEqual(len(frequency), 351)
@@ -39,7 +35,7 @@ class RecordedTests(unittest.TestCase):
             self.assertAlmostEqual(total, 1, delta=liu.ENERGY_TOLERANCE)
 
     def peaks(self, method):
-        rows = [r for r in table("liu-2012-peaks.csv") if r["method"] == method]
+        rows = [r for r in table(liu.HERE / "peaks.csv") if r["method"] == method]
         found = {(int(r["requested"]), int(r["peak"])): r for r in rows}
         self.assertEqual(len(found), len(rows))
         self.assertEqual(set(found), {(n, p) for n in liu.BASES for p in (1, 2, 3)})
@@ -60,13 +56,15 @@ class RecordedTests(unittest.TestCase):
             self.assertLess(abs(float(r["shift"])), liu.PEAK_TOLERANCE)
 
     def test_published_script_does_not_reproduce_peak_one(self):
-        # Why: Revisit docs/theory/liu-2012.md if this fails.
+        # Why: Revisit benchmarks/liu_2012/README.md if this fails.
         for (_, peak), r in self.peaks("pol").items():
             if peak == 1:
                 self.assertGreater(float(r["shift"]), 10 * liu.PEAK_TOLERANCE)
 
     def test_lowest_bright_resonance(self):
-        rows = {(r["solver"], r["setting"]): r for r in table("liu-2012-resonance.csv")}
+        rows = {
+            (r["solver"], r["setting"]): r for r in table(liu.HERE / "resonance.csv")
+        }
         fits = [r for (solver, _), r in rows.items() if solver == "S4"]
         self.assertGreaterEqual(len(fits), 3)
         for r in fits:

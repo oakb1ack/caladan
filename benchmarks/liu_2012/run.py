@@ -1,7 +1,8 @@
 """Liu and Fan (2012) Figs. 7-8: transmission of the Fan slab at r = 0.2a.
 
-Run from the repository root. Without options, rebuild the overlay from the
-recorded S4 results and recompute Caladan. See docs/theory/liu-2012.md.
+Run `python -m benchmarks.liu_2012.run` from the repository root to rebuild the
+overlay from the recorded S4 results and recompute Caladan. See README.md in
+this directory.
 """
 
 import argparse
@@ -12,11 +13,14 @@ from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
-from fan_2002 import caladan_modes
-from records import DATA, table, write
 from scipy.optimize import least_squares, minimize_scalar
 
 import caladan as cal
+from benchmarks.fan_2002.run import HERE as FAN
+from benchmarks.fan_2002.run import caladan_modes
+from benchmarks.records import table, write
+
+HERE = Path(__file__).parent
 
 BASES = (100, 200, 300, 400)
 # Why: "pol" is the published script. "closed" is Fig. 8's independent control.
@@ -131,7 +135,7 @@ def fit_resonance(frequency, transmission):
 def run_s4(output, processes):
     figure = {
         (r["method"], int(r["requested"]), int(r["peak"])): float(r["frequency"])
-        for r in table("liu-2012-fig8.csv")
+        for r in table(HERE / "fig8.csv")
     }
     coarse = np.linspace(0.25, 0.6, 351)
     window = np.linspace(0.50, 0.55, 1001)
@@ -188,7 +192,7 @@ def run_s4(output, processes):
                     print(*resonances[-1].values(), flush=True)
     output.mkdir(parents=True, exist_ok=True)
     write(
-        output / "liu-2012-spectrum.csv",
+        output / "spectrum.csv",
         [
             {
                 "solver": "S4",
@@ -202,7 +206,7 @@ def run_s4(output, processes):
         ],
     )
     write(
-        output / "liu-2012-window.csv",
+        output / "window.csv",
         [
             {
                 "solver": "S4",
@@ -212,7 +216,7 @@ def run_s4(output, processes):
             for i, f in enumerate(window)
         ],
     )
-    write(output / "liu-2012-peaks.csv", peaks)
+    write(output / "peaks.csv", peaks)
     return resonances
 
 
@@ -233,7 +237,7 @@ def references():
     rows = [
         resonance_row("Caladan", 15, {"frequency": frequency, "q_factor": q_factor})
     ]
-    for r in table("fan-2002.csv"):
+    for r in table(FAN / "results.csv"):
         if (r["source"], r["setting"], r["radius"], r["branch"]) == (
             "meep",
             "40",
@@ -258,22 +262,20 @@ def plot(output):
 
     figure, (full, window) = plt.subplots(2, figsize=(8, 6))
     keys = ("frequency", "transmission")
-    full.plot(*columns(output / "liu-2012-spectrum.csv", *keys), label="S4, step 0.001")
-    window.plot(
-        *columns(DATA / "liu-2012-fig7.csv", *keys), "k", lw=2.5, label="Fig. 7"
-    )
+    full.plot(*columns(output / "spectrum.csv", *keys), label="S4, step 0.001")
+    window.plot(*columns(HERE / "fig7.csv", *keys), "k", lw=2.5, label="Fig. 7")
     for method, style, label in (
         ("pol", "C1--", "S4 polarization decomposition"),
         ("closed", "C0:", "S4 closed form"),
     ):
-        data = columns(output / "liu-2012-window.csv", "frequency", method)
+        data = columns(output / "window.csv", "frequency", method)
         window.plot(*data, style, label=label)
     for axis in (full, window):
         axis.set_ylabel("transmission")
         axis.legend(fontsize=8, loc="lower left")
     window.set_xlabel(r"$a / \lambda$")
     figure.tight_layout()
-    figure.savefig(output / "liu-2012.svg", metadata={"Date": None})
+    figure.savefig(output / "figure.svg", metadata={"Date": None})
 
 
 def main():
@@ -286,10 +288,10 @@ def main():
     if args.s4:
         resonances = run_s4(args.output, args.processes)
     else:
-        resonances = [r for r in table("liu-2012-resonance.csv") if r["solver"] == "S4"]
+        resonances = [r for r in table(HERE / "resonance.csv") if r["solver"] == "S4"]
         for name in ("spectrum", "window", "peaks"):
-            write(args.output / f"liu-2012-{name}.csv", table(f"liu-2012-{name}.csv"))
-    write(args.output / "liu-2012-resonance.csv", resonances + references())
+            write(args.output / f"{name}.csv", table(HERE / f"{name}.csv"))
+    write(args.output / "resonance.csv", resonances + references())
     try:
         plot(args.output)
     except ImportError:

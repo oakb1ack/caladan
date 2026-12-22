@@ -4,14 +4,12 @@ import os
 import subprocess
 import sys
 import unittest
-from pathlib import Path
 
 
 class ThresholdTests(unittest.TestCase):
     def test_thresholds_and_balance(self):
-        script = Path(__file__).parents[1] / "examples" / "thresholds.py"
         output = subprocess.check_output(
-            [sys.executable, str(script)],
+            [sys.executable, "-m", "benchmarks.liang_2012.thresholds"],
             text=True,
             env={**os.environ, "OPENBLAS_NUM_THREADS": "1"},
         )

@@ -1,6 +1,6 @@
 # Mathematical conventions and numerical validation
 
-These conventions apply throughout the library. The equations below use [Liang 2011](liang-2011.md) numbering.
+These conventions apply throughout the library. The equations below use [Liang 2011](../benchmarks/liang_2011/README.md) numbering.
 
 ## Units and signs
 
@@ -15,7 +15,7 @@ These conventions apply throughout the library. The equations below use [Liang 2
 
 For a passive bound TE mode, solve Θ″ + (k₀² ε̄ − β²)Θ = 0 with continuous Θ and Θ′. Use P = ∫|Θ|² dz over all z including exterior tails. Normalize to P = 1 and choose a real positive peak for display. A layer overlap is its share of P. Equation 21 additionally weights material gain by index and k₀/β₀.
 
-The following independent calculation uses the [2011 stack](liang-2011.md) at f = 0.16. It gives a Bragg reference for the averaged guide, before coupling splits the modes. These numbers are derived here, not read from a figure.
+The following independent calculation uses the [2011 stack](../benchmarks/liang_2011/README.md) at f = 0.16. It gives a Bragg reference for the averaged guide, before coupling splits the modes. These numbers are derived here, not read from a figure.
 
 ```python
 from cmath import cos, sin, sqrt

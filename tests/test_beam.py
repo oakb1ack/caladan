@@ -1,17 +1,12 @@
 import math
-import sys
 import unittest
-from pathlib import Path
 
 import numpy as np
 from scipy.constants import c
 from scipy.integrate import quad
 
 import caladan as cal
-
-sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
-
-from finite import structure
+from benchmarks.liang_2012.device import structure
 
 LENGTH = 70e-6
 

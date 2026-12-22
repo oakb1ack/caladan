@@ -8,9 +8,9 @@ import csv
 import sys
 
 import numpy as np
-from finite import structure
 
 import caladan as cal
+from benchmarks.liang_2012.device import structure
 
 LENGTH = 70e-6
 

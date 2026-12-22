@@ -1,13 +1,13 @@
-# Liu and Fan (2012), Figs. 7 and 8
+# Liu and Fan (2012): slab transmission
 
 V. Liu and S. Fan,
 [S4: A free electromagnetic solver for layered periodic structures](https://web.stanford.edu/group/fan/publication/Liu_ComputerPhysicsCommunications_183_2233_2012.pdf),
 *Comput. Phys. Commun.* **183**, 2233. Figs. 7 and 8 show the transmission of an
 air-clad square-lattice slab (ε = 12, thickness 0.5a) with circular air holes
 of radius 0.2a at normal incidence. It is the r/a = 0.2 slab of the
-[Fan and Joannopoulos comparison](fan-2002.md).
+[Fan and Joannopoulos comparison](../fan_2002/README.md).
 
-![S4 spectrum and Fig. 7 window](liu-2012.svg)
+![S4 spectrum and Fig. 7 window](figure.svg)
 
 **Result.** S4 has all three unity-transmission peaks. The paper's script
 settings, polarization decomposition, do **not** reproduce the first peak of
@@ -17,11 +17,11 @@ formulation reproduces the "Closed" markers of Fig. 8 within 0.00005.
 ## Run it
 
 ```sh
-python examples/liu_2012.py --output out
+python -m benchmarks.liu_2012.run --output out
 ```
 
 This reuses the recorded S4 rows, recomputes Caladan, reads the recorded Meep
-row and writes the CSVs, plus `liu-2012.svg` if matplotlib is installed. Add
+row and writes the CSVs, plus `figure.svg` if matplotlib is installed. Add
 `--s4` to rerun S4 in an environment with S4 (the Python extension), Caladan,
 SciPy and matplotlib. S4 is not a Caladan dependency. `--processes` sets the
 pool size; set `OMP_NUM_THREADS=1` and `OPENBLAS_NUM_THREADS=1`. Expect about an
@@ -33,18 +33,17 @@ The recorded run used [phoebe-p/S4](https://github.com/phoebe-p/S4) at commit
 The recorded files were assembled from an interrupted run: peak and fit rows
 come from its log, at the printed precision, and the last peak (closed form,
 400 orders), the spectrum and the window were computed afterwards with the same
-functions. A first, also interrupted, run gave identical values for every row
-the two share.
+functions. `--s4` has not completed end to end in one process.
 
 ## Files
 
 | File | Contents |
 |---|---|
-| [spectrum](liu-2012-spectrum.csv) | T and R, a/λ from 0.25 to 0.60 in steps of 0.001, 100 orders |
-| [window](liu-2012-window.csv) | T for both formulations, 0.50 to 0.55 in steps of 0.00005 |
-| [peaks](liu-2012-peaks.csv) | Refined peaks, actual basis counts, shifts and sampling error |
-| [resonance](liu-2012-resonance.csv) | Fits of the lowest bright resonance, with Caladan and Meep |
-| [Fig. 7](liu-2012-fig7.csv), [Fig. 8](liu-2012-fig8.csv) | Readings from the PDF's vector paths |
+| [spectrum](spectrum.csv) | T and R, a/λ from 0.25 to 0.60 in steps of 0.001, 100 orders |
+| [window](window.csv) | T for both formulations, 0.50 to 0.55 in steps of 0.00005 |
+| [peaks](peaks.csv) | Refined peaks, actual basis counts, shifts and sampling error |
+| [resonance](resonance.csv) | Fits of the lowest bright resonance, with Caladan and Meep |
+| [Fig. 7](fig7.csv), [Fig. 8](fig8.csv) | Readings from the PDF's vector paths |
 
 max |1−R−T| over the spectrum is below 1e-9. The test tolerance is 1e-8.
 

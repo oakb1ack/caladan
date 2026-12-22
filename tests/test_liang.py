@@ -3,13 +3,13 @@ import io
 import subprocess
 import sys
 import unittest
-from pathlib import Path
 
 
 class LiangTests(unittest.TestCase):
     def test_benchmark(self):
-        script = Path(__file__).parents[1] / "examples" / "liang_2011.py"
-        output = subprocess.check_output([sys.executable, str(script)], text=True)
+        output = subprocess.check_output(
+            [sys.executable, "-m", "benchmarks.liang_2011.run"], text=True
+        )
         rows = list(csv.DictReader(io.StringIO(output)))
         self.assertEqual(len(rows), 26)
         sweep = {

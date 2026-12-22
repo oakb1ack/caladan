@@ -1,16 +1,12 @@
 """Fan and Joannopoulos (2002) Fig. 4, lowest group at Gamma."""
 
 import math
-import sys
 import unittest
-from pathlib import Path
 
 from scipy.optimize import brentq
 
-sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
-
-import fan_2002 as fan
-from records import table
+from benchmarks.fan_2002 import run as fan
+from benchmarks.records import table
 
 RADII = (0.0, 0.05, 0.10, 0.15, 0.20)
 BRANCHES = ("doublet_x", "doublet_y", "singlet_minus", "singlet_plus")
@@ -50,7 +46,7 @@ class CaladanTests(unittest.TestCase):
 class RecordedTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.rows = fan.index(table("fan-2002.csv"))
+        cls.rows = fan.index(table(fan.HERE / "results.csv"))
 
     def frequency(self, source, setting, radius, branch):
         return float(self.rows[source, setting, radius, branch]["frequency"])
@@ -76,7 +72,7 @@ class RecordedTests(unittest.TestCase):
     def test_figure_is_not_reproduced_in_absolute_frequency(self):
         paper = fan.digitized()
         self.assertGreater(paper[0.0, "doublet"] - slab_frequency(), fan.READING)
-        # Why: The figure is high. Revisit docs/theory/fan-2002.md if this fails.
+        # Why: The figure is high. Revisit benchmarks/fan_2002/README.md if this fails.
         for branch in BRANCHES:
             fine = self.frequency("meep", 40, 0.20, branch)
             reading = fan.paper_frequency(0.20, branch, self.rows)

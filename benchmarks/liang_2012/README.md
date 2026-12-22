@@ -1,6 +1,8 @@
-# Liang et al. (2012) — finite square-lattice PCSELs
+# Liang et al. (2012): finite square-lattice PCSELs
 
-Y. Liang, C. Peng, K. Sakai, S. Iwahashi and S. Noda, [Three-dimensional coupled-wave analysis for square-lattice photonic crystal surface emitting lasers with transverse-electric polarization: finite-size effects](https://doi.org/10.1364/OE.20.015945), *Optics Express* **20**, 15945–15961 (2012). [PubMed 22772283](https://pubmed.ncbi.nlm.nih.gov/22772283) confirms the citation. All section, equation, table and figure references below refer to the [full paper on ResearchGate](https://www.researchgate.net/publication/228443696_Three-dimensional_coupled-wave_analysis_for_square-lattice_photonic_crystal_surface_emitting_lasers_with_transverse-electric_polarization_finite-size_effects). The publisher PDF was inaccessible. The full-text extraction garbles some mathematical symbols, so check matrix entries and phase conventions against typeset equations before implementation. The refinement below uses Caladan.
+Y. Liang, C. Peng, K. Sakai, S. Iwahashi and S. Noda, [Three-dimensional coupled-wave analysis for square-lattice photonic crystal surface emitting lasers with transverse-electric polarization: finite-size effects](https://doi.org/10.1364/OE.20.015945), *Optics Express* **20**, 15945–15961 (2012). [PubMed 22772283](https://pubmed.ncbi.nlm.nih.gov/22772283) confirms the citation. All section, equation, table and figure references below refer to the [full paper on ResearchGate](https://www.researchgate.net/publication/228443696_Three-dimensional_coupled-wave_analysis_for_square-lattice_photonic_crystal_surface_emitting_lasers_with_transverse-electric_polarization_finite-size_effects). The publisher PDF was inaccessible and the full-text extraction garbles some symbols, so the sign conventions were checked independently as described below.
+
+**Result.** On the paper's 14-section grid, thresholds of modes A and B agree with Table 2 within 0.01. **Modes C and D are not reproduced.** The mode A beams match the published patterns by eye.
 
 ## Why finite size changes the answer
 
@@ -29,26 +31,22 @@ Use a = 295 nm, air area fraction f = 0.16 and L = 70 µm. Both designs use a sq
 | GaAs | 20 | 3.524 |
 | p-AlGaAs | 1500 | 3.307 |
 
-With [Caladan’s conventions](../../README.md#geometry-and-conventions), convert lengths to metres and use an air disk of radius a√(f/π) in GaAs. The derived zero harmonic is 10.59160384. Use its square root for the averaged waveguide index. Keep the actual GaAs background for nonzero harmonics. A uniform averaged layer would erase the coupling.
+With [Caladan’s conventions](../../docs/usage.md#geometry-and-conventions), convert lengths to metres and use an air disk of radius a√(f/π) in GaAs. The derived zero harmonic is 10.59160384. Use its square root for the averaged waveguide index. Keep the actual GaAs background for nonzero harmonics. A uniform averaged layer would erase the coupling.
 
-**Comparison plan.** Start with the 14 sections reported in Fig. 2, then refine independently. Match modes by field symmetry and detuning across refinements. Compare dimensionless αL against Table 2 at its published precision.
+Table 2 gives these thresholds αL. The paper uses 14 sections (Fig. 2).
 
 | Hole | A | B | C | D |
 |---|---:|---:|---:|---:|
 | CC | 0.23 | 0.52 | 2.18 | 2.18 |
 | ET | 0.43 | 0.57 | 2.08 | 2.01 |
 
-Dividing the rounded B−A differences by 0.007 cm gives approximately 41 and 20 cm⁻¹ for CC and ET. Preserve the CC C/D degeneracy to numerical accuracy. Compare ET envelopes and central cell fields separately against Fig. 2(ii–iii).
+For mode A, Fig. 3 shows an azimuthally polarized ring for CC and a single, nearly y-polarized lobe for ET, with roughly 1° divergence. Fig. 5 sweeps L through short (<100 µm) and long (>400 µm) cavities, where the ET threshold ordering reverses.
 
-For mode A, expect an azimuthally polarized ring for CC and a single, nearly y-polarized lobe for ET in the paper’s orientation. Fig. 3 compares calculations with measurements and reports roughly 1° divergence. Treat this as a scale check. Sweep L through the short (<100 µm) and long (>400 µm) examples in Fig. 5 and check the ET ordering reversal. These ranges depend on the stack and geometry.
-
-## Scope for Caladan
-
-The [current library](../../README.md) supports both geometries, the finite eigenproblem and [vector far fields](#vector-far-fields). Reconcile the paper’s positive gain parameter (§2) with Caladan’s positive imaginary index for attenuation before introducing complex materials. The active flag only labels a layer. Linear threshold ordering predicts onset under the model assumptions and cannot establish above-threshold stability, current threshold or absolute output power.
+Linear threshold ordering predicts onset under the model assumptions. It cannot establish above-threshold stability, current threshold or absolute output power.
 
 ## Staggered solve
 
-Run `OPENBLAS_NUM_THREADS=1 python examples/finite.py` for the Table 1
+Run `OPENBLAS_NUM_THREADS=1 python -m benchmarks.liang_2012.refinement` for the Table 1
 stack, with each outer cladding continued at the same index. The example
 targets the nearest eigenvalue to the real periodic A detuning times L.
 
@@ -79,7 +77,7 @@ thresholds shrink by about four on doubling N.
 
 ## Thresholds and power
 
-Run `OPENBLAS_NUM_THREADS=1 python examples/thresholds.py > thresholds.csv`.
+Run `OPENBLAS_NUM_THREADS=1 python -m benchmarks.liang_2012.thresholds > thresholds.csv`.
 At 70 μm the initial templates repeat each periodic four-wave vector over
 the aperture. Projection onto these templates favors a coherent envelope
 with the corresponding component symmetry. For circular C/D use the two
@@ -143,9 +141,9 @@ at N = 14 to 0.2413 and 0.1842 at N = 56. At 500 μm they are 0.0061 and
 
 ## Vector far fields
 
-Run `OPENBLAS_NUM_THREADS=1 python examples/beam.py` for mode A of both
-shapes at 70 μm. `python examples/beam.py CC` or `ET` writes the two
-normalized component intensities on a ±2° grid.
+Run `OPENBLAS_NUM_THREADS=1 python -m benchmarks.liang_2012.beam` for mode A
+of both shapes at 70 μm. Add `CC` or `ET` to write the two normalized
+component intensities on a ±2° grid.
 
 ### Model
 

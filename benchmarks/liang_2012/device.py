@@ -1,4 +1,4 @@
-"""Liang 2012 Table 1 stack and finite cavity refinement."""
+"""Liang 2012 Table 1 stack."""
 
 import math
 
@@ -33,16 +33,3 @@ def structure(shape):
         lower=clad,
         upper=clad,
     )
-
-
-if __name__ == "__main__":
-    length = 70e-6
-    for shape in ("CC", "ET"):
-        guide = structure(shape)
-        terms = cal.solve_coupling(guide)
-        bands = cal.solve_periodic(terms, cal.solve_bragg(guide))
-        for n in (14, 28, 56):
-            (mode,) = cal.solve_finite(
-                terms, length, sections=n, target=length * bands[0].detuning
-            )
-            print(shape, n, mode.value, mode.residual, flush=True)

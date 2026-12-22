@@ -1,4 +1,4 @@
-# Fan and Joannopoulos (2002), Fig. 4
+# Fan and Joannopoulos (2002): slab resonances
 
 S. Fan and J. D. Joannopoulos,
 [Analysis of guided resonances in photonic crystal slabs](https://web.stanford.edu/group/fan/publication/Fan_PRB_65_235112_2002.pdf),
@@ -7,20 +7,21 @@ air-clad square-lattice slab (ε = 12, thickness 0.5a) with circular air
 holes. This comparison covers its lowest group, the four folded TE modes,
 with Caladan and an independent Meep FDTD calculation.
 
-![Figure readings, Meep and Caladan](fan-2002.svg)
+![Figure readings, Meep and Caladan](figure.svg)
 
 **Result.** Both solvers reproduce the ordering, two singlets and one doublet,
 and the two gaps. Neither reproduces the figure's absolute frequencies. The
 figure is about 1–2% high, including against the analytic uniform slab.
+Caladan's radiative Q is up to 3.4 times too low.
 
 ## Run it
 
 ```sh
-python examples/fan_2002.py --output out
+python -m benchmarks.fan_2002.run --output out
 ```
 
 This recomputes Caladan, reuses the recorded Meep rows and writes
-`fan-2002.csv`, plus `fan-2002.svg` if matplotlib is installed. To rerun the
+`results.csv`, plus `figure.svg` if matplotlib is installed. To rerun the
 FDTD too, use an environment with Meep, Caladan and matplotlib and add
 `--meep`. Meep is not a Caladan dependency.
 
@@ -28,7 +29,7 @@ FDTD too, use an environment with Meep, Caladan and matplotlib and add
 micromamba create -n caladan-meep -c conda-forge "pymeep=*=nompi_*" matplotlib-base pip
 micromamba run -n caladan-meep python -m pip install .
 OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 \
-  micromamba run -n caladan-meep python examples/fan_2002.py --meep --output docs/theory
+  micromamba run -n caladan-meep python -m benchmarks.fan_2002.run --meep --output benchmarks/fan_2002
 ```
 
 The recorded run used Meep 1.36.0, SciPy 1.18.1 and four processes, and took
@@ -39,7 +40,7 @@ pixels per a for Meep and the harmonic cutoff D for Caladan.
 ## Method
 
 - **Figure.** The plot in the PDF is a 1-bit image. The
-  [readings](fan-2002-digitized.csv) keep the pixel coordinates. The axis
+  [readings](digitized.csv) keep the pixel coordinates. The axis
   calibration is f = 0.3 + (496.8 − y)/1788. Lines are about three pixels wide,
   giving ±0.0017. The two singlets are not resolved for r/a ≤ 0.1.
 - **Meep.** One unit cell, periodic in x and y, with 1.5a of air and 1.5a of

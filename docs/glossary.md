@@ -1,6 +1,6 @@
-# Caladan
+# Glossary
 
-Caladan aims to support PCSEL studies starting from either a physical structure or effective coupled-wave parameters. Physical quantities use SI units throughout.
+Physical quantities use SI units throughout.
 
 ## Physical structure
 

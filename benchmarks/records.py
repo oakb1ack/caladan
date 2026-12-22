@@ -1,13 +1,10 @@
-"""Read and write the recorded benchmark tables in docs/theory."""
+"""Read and write benchmark tables."""
 
 import csv
-from pathlib import Path
-
-DATA = Path(__file__).parents[1] / "docs" / "theory"
 
 
-def table(name):
-    with (DATA / name).open() as source:
+def table(path):
+    with path.open() as source:
         return list(csv.DictReader(source))
 
 
