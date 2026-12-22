@@ -27,7 +27,7 @@ def project_errors():
     errors = []
     for path in Path(".").rglob("*.py"):
         if any(
-            part.startswith(".") or part in {"build", "dist", "target", "venv"}
+            part.startswith(".") or part in {"build", "dist", "venv"}
             for part in path.parts
         ):
             continue

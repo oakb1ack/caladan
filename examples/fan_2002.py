@@ -44,9 +44,7 @@ def caladan_modes(radius, cutoff):
         upper=air,
     )
     terms = cal.solve_coupling(guide, cutoff=cutoff)
-    modes = cal.solve_periodic(
-        terms, cal.solve_bragg(guide), basis=("Rx", "Sx", "Ry", "Sy")
-    )
+    modes = cal.solve_periodic(terms, cal.solve_bragg(guide))
 
     def result(mode):
         loss = abs(mode.power_loss)

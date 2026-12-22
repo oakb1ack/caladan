@@ -40,9 +40,7 @@ if __name__ == "__main__":
     for shape in ("CC", "ET"):
         guide = structure(shape)
         terms = cal.solve_coupling(guide)
-        bands = cal.solve_periodic(
-            terms, cal.solve_bragg(guide), basis=("Rx", "Sx", "Ry", "Sy")
-        )
+        bands = cal.solve_periodic(terms, cal.solve_bragg(guide))
         for n in (14, 28, 56):
             (mode,) = cal.solve_finite(
                 terms, length, sections=n, target=length * bands[0].detuning

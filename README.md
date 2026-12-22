@@ -86,14 +86,14 @@ import caladan as cal
 
 reference = cal.solve_bragg(structure)
 terms = cal.solve_coupling(structure)
-modes = cal.solve_periodic(terms, reference, basis=("Rx", "Sx", "Ry", "Sy"))
+modes = cal.solve_periodic(terms, reference)
 for mode in modes:
     print(mode.label, mode.omega, mode.detuning, mode.power_loss, mode.residual)
 ```
 
 Use the same structure for both calculations. You can also pass a finite
 complex 4 × 4 matrix in m⁻¹ in place of `terms`, with rows receiving waves
-from columns in the stated basis. The solver uses Caladan's exp(−iωt)
+from columns in (Rx, Sx, Ry, Sy) order. The solver uses Caladan's exp(−iωt)
 convention. For [Liang 2011, Eqs. 19–21](https://arxiv.org/pdf/1107.1772),
 the eigenvalue is δ − iα. Detuning δ, amplitude loss α and power loss 2α
 are in m⁻¹. Negative loss denotes gain. Near Bragg, ω = ω₀ + cδ/n_eff
@@ -128,7 +128,7 @@ threshold loss αL. Refine `sections` to check grid convergence. See the
 ```python
 import numpy as np
 
-bands = cal.solve_periodic(terms, reference, basis=("Rx", "Sx", "Ry", "Sy"))
+bands = cal.solve_periodic(terms, reference)
 target = 70e-6 * (bands[0].detuning - 1j * bands[0].amplitude_loss)
 (mode,) = cal.solve_finite(terms, 70e-6, sections=14, target=target)
 theta = np.radians(np.linspace(-2, 2, 201))

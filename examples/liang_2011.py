@@ -54,9 +54,7 @@ def predict(shape, fraction, cutoff):
         upper=clad,
     )
     terms = cal.solve_coupling(guide, cutoff=cutoff)
-    modes = cal.solve_periodic(
-        terms, cal.solve_bragg(guide), basis=("Rx", "Sx", "Ry", "Sy")
-    )
+    modes = cal.solve_periodic(terms, cal.solve_bragg(guide))
     for mode in modes[:2]:
         yield mode.label, mode.omega * a / (math.tau * c), mode.power_loss / 100
 

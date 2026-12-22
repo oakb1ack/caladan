@@ -134,7 +134,7 @@ for settings in [[(5, 16), (10, 16), (15, 16)], [(15, 4), (15, 8), (15, 16)]]:
     previous = None
     for cutoff, order in settings:
         terms = cal.solve_coupling(guide, cutoff=cutoff, order=order)
-        modes = cal.solve_periodic(terms, ref, basis=("Rx", "Sx", "Ry", "Sy"))
+        modes = cal.solve_periodic(terms, ref)
         values = np.array([(m.omega, m.power_loss) for m in modes])
         if previous is not None:
             print(cutoff, order, np.max(abs(values - previous), axis=0), values[1, 1])

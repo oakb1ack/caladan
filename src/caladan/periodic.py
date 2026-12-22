@@ -30,12 +30,11 @@ class PeriodicMode:
 def solve_periodic(
     coefficients: Coupling | np.ndarray,
     reference: BraggReference,
-    *,
-    basis: tuple[str, ...],
 ) -> tuple[PeriodicMode, ...]:
-    """Solve for δ − iα in inverse metres, ordered by increasing frequency."""
-    if tuple(basis) != ("Rx", "Sx", "Ry", "Sy"):
-        raise ValueError("basis must be (Rx, Sx, Ry, Sy)")
+    """Solve for δ − iα in inverse metres, ordered by increasing frequency.
+
+    Matrix rows, columns and mode amplitudes are ordered Rx, Sx, Ry, Sy.
+    """
     _positive(reference.omega, "Bragg angular frequency")
     _positive(reference.effective_index, "effective index")
     if isinstance(coefficients, Coupling):

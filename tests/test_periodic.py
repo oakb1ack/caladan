@@ -11,12 +11,11 @@ class PeriodicTests(unittest.TestCase):
     def setUp(self):
         self.guide = liang_2011()
         self.ref = cal.solve_bragg(self.guide)
-        self.basis = ("Rx", "Sx", "Ry", "Sy")
 
     def test_complex_spectrum(self):
         matrix = np.diag([4 - 2j, -3 - 5j, 1 - 3j, 2 + 1j])
         matrix[0, 1] = 2 + 3j
-        modes = cal.solve_periodic(matrix, self.ref, basis=self.basis)
+        modes = cal.solve_periodic(matrix, self.ref)
         self.assertEqual([m.label for m in modes], list("ABCD"))
         for mode, value in zip(modes, [-3 - 5j, 1 - 3j, 2 + 1j, 4 - 2j], strict=True):
             self.assertAlmostEqual(mode.detuning, value.real)
@@ -37,7 +36,7 @@ class PeriodicTests(unittest.TestCase):
 
     def test_circular_dark_subspace(self):
         terms = cal.solve_coupling(self.guide)
-        modes = cal.solve_periodic(terms, self.ref, basis=self.basis)
+        modes = cal.solve_periodic(terms, self.ref)
         dark = np.column_stack([m.amplitudes for m in modes[:2]])
         np.testing.assert_allclose(terms.radiation @ dark, 0, atol=1e-8)
         self.assertEqual(np.linalg.matrix_rank(dark), 2)
@@ -55,22 +54,20 @@ class PeriodicTests(unittest.TestCase):
 
     def test_degenerate_subspace(self):
         matrix = np.eye(4) * 2 - np.ones((4, 4))
-        modes = cal.solve_periodic(matrix, self.ref, basis=self.basis)
+        modes = cal.solve_periodic(matrix, self.ref)
         np.testing.assert_allclose([m.detuning for m in modes], [-2, 2, 2, 2])
         q, _ = np.linalg.qr(np.column_stack([m.amplitudes for m in modes[1:]]))
         np.testing.assert_allclose(q @ q.conj().T, np.eye(4) - 0.25, rtol=0, atol=1e-14)
-        zero = cal.solve_periodic(np.zeros((4, 4)), self.ref, basis=self.basis)
+        zero = cal.solve_periodic(np.zeros((4, 4)), self.ref)
         self.assertEqual([m.residual for m in zero], [0] * 4)
 
     def test_defective_matrix(self):
         matrix = np.diag([1, 1, 2, 3])
         matrix[0, 1] = 1
         with self.assertRaisesRegex(ValueError, "linearly independent"):
-            cal.solve_periodic(matrix, self.ref, basis=self.basis)
+            cal.solve_periodic(matrix, self.ref)
 
     def test_invalid_inputs(self):
-        with self.assertRaisesRegex(ValueError, "basis"):
-            cal.solve_periodic(np.eye(4), self.ref, basis=self.basis[::-1])
         for matrix in (np.eye(3), np.full((4, 4), np.nan)):
             with self.assertRaisesRegex(ValueError, "4"):
-                cal.solve_periodic(matrix, self.ref, basis=self.basis)
+                cal.solve_periodic(matrix, self.ref)

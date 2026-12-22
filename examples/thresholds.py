@@ -87,9 +87,7 @@ def main():
     for shape in ("CC", "ET"):
         guide = structure(shape)
         terms = cal.solve_coupling(guide)
-        bands = cal.solve_periodic(
-            terms, cal.solve_bragg(guide), basis=("Rx", "Sx", "Ry", "Sy")
-        )
+        bands = cal.solve_periodic(terms, cal.solve_bragg(guide))
         for n in (14, 28, 56):
             for size, label, mode, score in track(terms, bands, n):
                 lateral, radiation = losses(mode, terms, size * 1e-6)

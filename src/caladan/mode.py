@@ -39,7 +39,8 @@ def solve_te(structure: Structure, wavelength: float) -> TEMode:
     integral of its square over all z equal to one (Liang 2011, Eqs. 15, 22).
     """
     _positive(wavelength, "wavelength")
-    mode, _ = _solve(structure, fixed_k=math.tau / wavelength)
+    k = math.tau / wavelength
+    mode, _ = _normalize(_match(structure, lambda s: k))
     return mode
 
 
@@ -66,8 +67,8 @@ def solve_bragg(structure: Structure) -> BraggReference:
     ):
         raise ValueError("Bragg reference requires a square lattice")
     target = math.tau / a
-    k = _solve(structure, target=target)
-    mode, overlaps = _solve(structure, fixed_k=k)
+    k = _match(structure, lambda s: target / math.sqrt(s)).k
+    mode, overlaps = _normalize(_match(structure, lambda s: k))
     films = list(zip(structure.layers, overlaps[1:-1], strict=True))
     active = sum(f for layer, f in films if layer.active)
     patterned = sum(f for layer, f in films if layer.pattern is not None)
@@ -76,7 +77,26 @@ def solve_bragg(structure: Structure) -> BraggReference:
     )
 
 
-def _solve(structure: Structure, *, fixed_k=None, target=None):
+@dataclass(frozen=True, slots=True)
+class _Match:
+    """Nodeless solution at s = (beta/k)^2 on a grid of uniform segments.
+
+    ends[i] and ends[i + 1] bound the segments of layer i. amplitudes are the
+    unnormalized field values at nodes.
+    """
+
+    s: float
+    k: float
+    lower: float
+    upper: float
+    nodes: list[float]
+    eps: list[float]
+    ends: list[int]
+    amplitudes: list[float]
+
+
+def _match(structure: Structure, wavenumber: Callable[[float], float]) -> _Match:
+    """Match the lowest TE mode, with vacuum wavenumber k = wavenumber(s)."""
     layers = structure.layers
     values = [
         structure.epsilon_at(-math.inf),
@@ -91,8 +111,8 @@ def _solve(structure: Structure, *, fixed_k=None, target=None):
     if peak <= cutoff:
         raise ValueError("no bound TE mode")
 
-    # Why: At fixed beta, k = beta / sqrt(s) is largest at cutoff.
-    k = fixed_k if fixed_k is not None else target / math.sqrt(cutoff)
+    # Why: k is constant or beta / sqrt(s), so it is largest at cutoff.
+    k = wavenumber(cutoff)
     # Why: Short segments avoid sine poles and hyperbolic overflow.
     nodes = [0.0]
     eps = []
@@ -109,7 +129,7 @@ def _solve(structure: Structure, *, fixed_k=None, target=None):
 
     def matching(s: float):
         # Why: A zero eigenvalue enforces slope continuity for s = (beta/k)^2.
-        k = fixed_k if fixed_k is not None else target / math.sqrt(s)
+        k = wavenumber(s)
         diagonal = [math.sqrt(s - lower)]
         off = []
         for e, d in zip(eps, widths, strict=True):
@@ -129,11 +149,15 @@ def _solve(structure: Structure, *, fixed_k=None, target=None):
     s = brentq(residual, cutoff, peak, xtol=1e-15)
     if s <= cutoff:
         raise ValueError("no numerically resolved bound TE mode")
-    if target is not None:
-        return target / math.sqrt(s)
     amplitudes = abs(matching(s)[1][:, 0]).tolist()
-    bottom_decay = k * math.sqrt(s - lower)
-    top_decay = k * math.sqrt(s - upper)
+    return _Match(s, wavenumber(s), lower, upper, nodes, eps, ends, amplitudes)
+
+
+def _normalize(match: _Match) -> tuple[TEMode, tuple[float, ...]]:
+    """Return the unit-power mode and the power fraction of each medium."""
+    s, k, nodes, amplitudes = match.s, match.k, match.nodes, match.amplitudes
+    bottom_decay = k * math.sqrt(s - match.lower)
+    top_decay = k * math.sqrt(s - match.upper)
 
     def profile(z: float) -> float:
         if math.isnan(z):
@@ -143,15 +167,15 @@ def _solve(structure: Structure, *, fixed_k=None, target=None):
         if z >= nodes[-1]:
             return amplitudes[-1] * math.exp(-top_decay * (z - nodes[-1]))
         i = bisect_right(nodes, z) - 1
-        q = eps[i] - s
+        q = match.eps[i] - s
         left = _basis(q, k * (nodes[i + 1] - z))[0]
         right = _basis(q, k * (z - nodes[i]))[0]
         return (amplitudes[i] * left + amplitudes[i + 1] * right) / _basis(
-            q, k * widths[i]
+            q, k * (nodes[i + 1] - nodes[i])
         )[0]
 
     powers = [amplitudes[0] ** 2 / (2 * bottom_decay)]
-    for start, stop in zip(ends[:-1], ends[1:], strict=True):
+    for start, stop in zip(match.ends[:-1], match.ends[1:], strict=True):
         powers.append(
             sum(
                 quad(

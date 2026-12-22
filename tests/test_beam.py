@@ -187,9 +187,7 @@ class LiangBeamTests(unittest.TestCase):
         for shape in ("CC", "ET"):
             device = structure(shape)
             terms = cal.solve_coupling(device)
-            bands = cal.solve_periodic(
-                terms, cal.solve_bragg(device), basis=("Rx", "Sx", "Ry", "Sy")
-            )
+            bands = cal.solve_periodic(terms, cal.solve_bragg(device))
             target = LENGTH * (bands[0].detuning - 1j * bands[0].amplitude_loss)
             for n in (14, 28, 56):
                 (mode,) = cal.solve_finite(terms, LENGTH, sections=n, target=target)
