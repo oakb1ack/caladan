@@ -1,7 +1,14 @@
 """Periodic optical structures for PCSEL modeling."""
 
 from .beam import FarField, solve_far_field
+from .burning import (
+    ModeLimit,
+    OperatingPoint,
+    solve_mode_limit,
+    solve_operating_point,
+)
 from .carriers import CarrierMap, GainMedium, solve_carriers
+from .convergence import Convergence, Estimate, Study, check_convergence
 from .coupling import Coupling, solve_coupling
 from .finite import FiniteMode, solve_finite
 from .geometry import (
@@ -31,8 +38,10 @@ __all__ = [
     "BraggReference",
     "CarrierMap",
     "Circle",
+    "Convergence",
     "Coupling",
     "Ellipse",
+    "Estimate",
     "EquilateralTriangle",
     "FarField",
     "FiniteMode",
@@ -44,13 +53,17 @@ __all__ = [
     "Linewidth",
     "Layer",
     "Material",
+    "ModeLimit",
+    "OperatingPoint",
     "PeriodicMode",
     "Polygon",
     "RightIsoscelesTriangle",
     "StackResponse",
     "Structure",
+    "Study",
     "TEMode",
     "ThresholdGain",
+    "check_convergence",
     "liang_indices",
     "solve_bragg",
     "solve_carriers",
@@ -60,6 +73,8 @@ __all__ = [
     "solve_lasing",
     "solve_light_current",
     "solve_linewidth",
+    "solve_mode_limit",
+    "solve_operating_point",
     "solve_periodic",
     "solve_source",
     "solve_stack",
