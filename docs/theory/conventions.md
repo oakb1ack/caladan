@@ -1,6 +1,6 @@
 # Mathematical conventions and numerical validation
 
-These conventions apply to the existing geometry interface and future solver contributions. The equations below use [Liang 2011](liang-2011.md) numbering.
+These conventions apply throughout the library. The equations below use [Liang 2011](liang-2011.md) numbering.
 
 ## Units and signs
 

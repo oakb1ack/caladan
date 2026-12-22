@@ -41,12 +41,19 @@ def solve_coupling(
     order sets Gauss-Legendre nodes per dimension for radiation and higher orders.
     cutoff bounds both intermediate indices. Zero disables higher orders.
     """
+    if type(order) is not int or order < 1:
+        raise ValueError("quadrature order must be a positive integer")
     if type(cutoff) is not int or cutoff < 0:
         raise ValueError("cutoff must be a nonnegative integer")
     films = [i for i, layer in enumerate(structure.layers) if layer.pattern is not None]
     if len(films) != 1:
         raise ValueError("coupling requires exactly one patterned layer")
     i = films[0]
+
+    @cache
+    def coefficient(m, n):
+        return structure.epsilon_fourier(i, m, n)
+
     ref = solve_bragg(structure)
     k = ref.omega / c
     beta = math.tau / math.hypot(*structure.lattice.a1)
@@ -54,23 +61,19 @@ def solve_coupling(
     direct = np.zeros((4, 4), complex)
     basic = ((1, 0), (-1, 0), (0, 1), (0, -1))
     for row, (m, n) in enumerate(basic):
-        direct[row, row ^ 1] = (
-            scale * ref.patterned_overlap * structure.epsilon_fourier(i, 2 * m, 2 * n)
-        )
+        direct[row, row ^ 1] = scale * ref.patterned_overlap * coefficient(2 * m, 2 * n)
     layers = structure.layers
     bottom = sum(layer.thickness for layer in layers[:i])
     width = layers[i].thickness
-    q = k * math.sqrt(structure.epsilon_fourier(i, 0, 0).real)
-    if type(order) is not int or order < 1:
-        raise ValueError("quadrature order must be a positive integer")
+    q = k * math.sqrt(coefficient(0, 0).real)
     nodes, weights = roots_legendre(order)
     t = (nodes + 1) / 2
     weights = weights / 2
-    field = ref.mode.field
+    profile = ref.mode.field
     # Why: Integrate twice over z' < z to avoid the diagonal cusp in Eq. 26b.
     distances = width * t[:, None] * (1 - t)
-    samples = np.array([[field(bottom + z * u) for u in t] for z in width * t])
-    outer = np.array([field(bottom + z) for z in width * t])
+    samples = np.array([[profile(bottom + z * u) for u in t] for z in width * t])
+    outer = np.array([profile(bottom + z) for z in width * t])
     weighted = width**2 * (weights * t * outer)[:, None] * weights * samples
 
     def green(decay):
@@ -79,7 +82,7 @@ def solve_coupling(
     green_overlap = green(-1j * q)
     radiation = np.zeros_like(direct)
     for start, (m, n) in enumerate(((1, 0), (0, 1))):
-        out = [structure.epsilon_fourier(i, m, n), structure.epsilon_fourier(i, -m, -n)]
+        out = [coefficient(m, n), coefficient(-m, -n)]
         pair = slice(2 * start, 2 * start + 2)
         radiation[pair, pair] = scale * k**2 * green_overlap * np.outer(out, out[::-1])
 
@@ -88,12 +91,7 @@ def solve_coupling(
     emission = k**2 * 0.5j / q * upward
     waves = np.zeros((2, 4), complex)
     for row, pair, (m, n) in ((0, slice(2, 4), (0, 1)), (1, slice(0, 2), (1, 0))):
-        waves[row, pair] = emission * np.array(
-            [
-                structure.epsilon_fourier(i, -m, -n),
-                structure.epsilon_fourier(i, m, n),
-            ]
-        )
+        waves[row, pair] = emission * np.array([coefficient(-m, -n), coefficient(m, n)])
 
     @cache
     def transverse(radius2):
@@ -102,11 +100,7 @@ def solve_coupling(
             raise ValueError("higher orders must be evanescent in the patterned film")
         return k**2 * green(math.sqrt(decay2))
 
-    @cache
-    def coefficient(m, n):
-        return structure.epsilon_fourier(i, m, n)
-
-    longitudinal = -ref.patterned_overlap / structure.epsilon_fourier(i, 0, 0).real
+    longitudinal = -ref.patterned_overlap / coefficient(0, 0).real
     film = layers[i]
     zero_contrast = film.pattern.material.epsilon == film.material.epsilon
     orders = {}

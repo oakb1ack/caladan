@@ -1,30 +1,15 @@
-import math
 import unittest
 
 import numpy as np
 from scipy.constants import c
+from stacks import liang_2011
 
 import caladan as cal
 
 
 class PeriodicTests(unittest.TestCase):
     def setUp(self):
-        a = 295e-9
-        host = cal.Material("GaAs", 3.57)
-        clad = cal.Material("AlGaAs", 3.32)
-        hole = cal.Circle(a * math.sqrt(0.16 / math.pi), cal.Material("air", 1))
-        self.guide = cal.Structure(
-            cal.Lattice.square(a),
-            [
-                cal.Layer(host, 0.2 * a),
-                cal.Layer(host, 0.4 * a, pattern=hole),
-                cal.Layer(
-                    cal.Material("active", math.sqrt(12.8603)), 0.3 * a, active=True
-                ),
-            ],
-            lower=clad,
-            upper=clad,
-        )
+        self.guide = liang_2011()
         self.ref = cal.solve_bragg(self.guide)
         self.basis = ("Rx", "Sx", "Ry", "Sy")
 

@@ -55,15 +55,7 @@ returns (−m, −n) in either direction, including for complex materials.
 
 `mode.beta` is the positive propagation constant in rad/m. `mode.field(z)` returns the real, positive field at height z in metres, using the same origin as `epsilon_at`. The integral of its square over the full line is one, including both exponential tails. See [Liang et al. (2011), Eqs. 15 and 22](https://arxiv.org/pdf/1107.1772).
 
-## Contributing
-
-See the [contribution guide](CONTRIBUTING.md) for development setup, numerical validation and review expectations. The [glossary](GLOSSARY.md) defines the physical terms used here. The [changelog](CHANGELOG.md) tracks user-visible changes.
-
-## Theory and validation
-
-Start with the [mathematical conventions and reference calculation](docs/theory/conventions.md). The [periodic model](docs/theory/liang-2011.md) and [finite-cavity extension](docs/theory/liang-2012.md) describe the solvers and their published benchmarks. The [Fan and Joannopoulos comparison](docs/theory/fan-2002.md) checks them against an independent FDTD calculation in a high-contrast slab. The [Liu and Fan transmission peaks](docs/theory/liu-2012.md) add an S4 spectrum of the same slab.
-
-### Bragg reference
+## Bragg reference
 
 Run `python examples/bragg.py` for the Liang 2011 Fig. 5(a) field profile at
 filling fraction 0.16. For a square lattice of period a with lossless layers
@@ -77,15 +69,17 @@ cladding, each layer in input order, and the upper cladding. A layer can
 contribute to both `active_overlap` and `patterned_overlap`. These are
 geometric fractions without gain weighting.
 
-### Four-wave coupling
+## Four-wave coupling
 
 For a square Bragg guide with one patterned film, call
-`terms = caladan.solve_coupling(structure, order=16)`. `terms.direct`, `terms.higher` and
-`terms.radiation` are complex 4 × 4 arrays in m⁻¹. Rows receive waves from
+`terms = cal.solve_coupling(structure, order=16)`. `terms.direct`,
+`terms.higher` and `terms.radiation` are complex 4 × 4 arrays in m⁻¹. Rows receive waves from
 columns in (Rx, Sx, Ry, Sy) order along the two lattice axes. The square cutoff
-defaults to `cutoff=10`. Set it to zero to disable higher orders. Inspect an individual contribution with `terms.orders[1, 1]`. See the [phasor and quadrature notes](docs/theory/conventions.md#four-wave-coupling).
+defaults to `cutoff=10`. Set it to zero to disable higher orders. Inspect an
+individual contribution with `terms.orders[1, 1]`. See the
+[phasor and quadrature notes](docs/theory/conventions.md#four-wave-coupling).
 
-### Infinite periodic modes
+## Infinite periodic modes
 
 ```python
 import caladan as cal
@@ -115,7 +109,7 @@ Individual phases and labels within the group are arbitrary. The dimensionless
 [normalized residual](docs/theory/conventions.md#evidence-required-for-numerical-changes)
 is zero for the zero matrix.
 
-### Finite square cavity
+## Finite square cavity
 
 ```python
 modes = cal.solve_finite(terms, 70e-6, sections=14, target=0, count=4)
@@ -129,7 +123,7 @@ and `mode.value` are the dimensionless (δ − iα)L, so −Im(value) is the lin
 threshold loss αL. Refine `sections` to check grid convergence. See the
 [discretization and face indexing](docs/theory/liang-2012.md#staggered-solve).
 
-### Far field
+## Far field
 
 ```python
 import numpy as np
@@ -144,7 +138,15 @@ print(beam.intensity.max(), np.degrees(beam.divergence()))
 
 The target is the band edge of mode A, so the solver returns the cavity mode
 nearest to it. `solve_far_field` needs `terms` from `solve_coupling` and uses
-the side length stored in `mode.length`. `beam.x` and `beam.y` are the complex Ex and Ey amplitudes,
-indexed [theta_y, theta_x], with a shared scale. `divergence()` returns the
-full widths between the outermost half-maximum points of the two central
-cuts. See the [conventions and checks](docs/theory/liang-2012.md#vector-far-fields).
+the side length stored in `mode.length`. `beam.x` and `beam.y` are the
+complex Ex and Ey amplitudes, indexed [theta_y, theta_x], with a shared
+scale. `divergence()` returns the full widths between the outermost
+half-maximum points of the two central cuts. See the [conventions and checks](docs/theory/liang-2012.md#vector-far-fields).
+
+## Contributing
+
+See the [contribution guide](CONTRIBUTING.md) for development setup, numerical validation and review expectations. The [glossary](GLOSSARY.md) defines the physical terms used here. The [changelog](CHANGELOG.md) tracks user-visible changes.
+
+## Theory and validation
+
+Start with the [mathematical conventions and reference calculation](docs/theory/conventions.md). The [periodic model](docs/theory/liang-2011.md) and [finite-cavity extension](docs/theory/liang-2012.md) describe the solvers and their published benchmarks. The [Fan and Joannopoulos comparison](docs/theory/fan-2002.md) checks them against an independent FDTD calculation in a high-contrast slab. The [Liu and Fan transmission peaks](docs/theory/liu-2012.md) add an S4 spectrum of the same slab.

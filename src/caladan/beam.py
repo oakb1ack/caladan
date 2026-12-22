@@ -38,14 +38,14 @@ class FarField:
         """
         total = self.intensity
         widths = []
-        for angles, other, cut in (
-            (self.theta_x, self.theta_y, lambda i: total[i]),
-            (self.theta_y, self.theta_x, lambda i: total[:, i]),
+        for angles, other, rows in (
+            (self.theta_x, self.theta_y, total),
+            (self.theta_y, self.theta_x, total.T),
         ):
             zero = np.argmin(abs(other))
             if abs(other[zero]) > 1e-12 or np.any(np.diff(angles) <= 0):
                 raise ValueError("angles must be increasing and contain zero")
-            values = cut(zero) - 0.5
+            values = rows[zero] - 0.5
             above = np.flatnonzero(values >= 0)
             if not above.size:
                 raise ValueError("cut never reaches half of the peak intensity")

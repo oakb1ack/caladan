@@ -13,11 +13,11 @@ from pathlib import Path
 
 import numpy as np
 from fan_2002 import caladan_modes
+from records import DATA, table, write
 from scipy.optimize import least_squares, minimize_scalar
 
 import caladan as cal
 
-DATA = Path(__file__).parents[1] / "docs" / "theory"
 BASES = (100, 200, 300, 400)
 # Why: "pol" is the published script. "closed" is Fig. 8's independent control.
 METHODS = ("pol", "closed")
@@ -126,18 +126,6 @@ def fit_resonance(frequency, transmission):
         "peak": float(dense[np.argmax(model(best.x, dense))]),
         "rms": float(np.sqrt(np.mean(best.fun**2))),
     }
-
-
-def table(name):
-    with (DATA / name).open() as source:
-        return list(csv.DictReader(source))
-
-
-def write(path, rows):
-    with path.open("w", newline="") as sink:
-        writer = csv.DictWriter(sink, list(rows[0]), lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(rows)
 
 
 def run_s4(output, processes):

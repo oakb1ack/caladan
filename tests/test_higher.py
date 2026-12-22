@@ -4,25 +4,15 @@ import unittest
 import numpy as np
 from scipy.constants import c
 from scipy.integrate import dblquad
+from stacks import PERIOD, liang_2011
 
 import caladan as cal
 
 
 def triangle():
-    a = 295e-9
-    host = cal.Material("GaAs", 3.57)
-    clad = cal.Material("cladding", 3.32)
-    hole = cal.RightIsoscelesTriangle(a * math.sqrt(0.32), cal.Material("air", 1))
-    return cal.Structure(
-        cal.Lattice.square(a),
-        [
-            cal.Layer(host, 0.2 * a),
-            cal.Layer(host, 0.4 * a, pattern=hole),
-            cal.Layer(cal.Material("active", math.sqrt(12.8603)), 0.3 * a, active=True),
-        ],
-        lower=clad,
-        upper=clad,
-    )
+    """Liang 2011 stack with a 16% right isosceles air hole."""
+    air = cal.Material("air", 1)
+    return liang_2011(cal.RightIsoscelesTriangle(PERIOD * math.sqrt(0.32), air))
 
 
 class HigherTests(unittest.TestCase):

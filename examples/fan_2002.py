@@ -5,7 +5,6 @@ recorded Meep rows. See docs/theory/fan-2002.md.
 """
 
 import argparse
-import csv
 import math
 from functools import lru_cache
 from importlib import metadata
@@ -13,11 +12,11 @@ from multiprocessing import Pool
 from pathlib import Path
 
 import numpy as np
+from records import table, write
 from scipy.constants import c
 
 import caladan as cal
 
-DATA = Path(__file__).parents[1] / "docs" / "theory"
 RADII = (0.0, 0.05, 0.10, 0.15, 0.20)
 BRANCHES = ("doublet_x", "doublet_y", "singlet_minus", "singlet_plus")
 RESOLUTIONS = (20, 30, 40)
@@ -179,11 +178,10 @@ def caladan_rows():
 
 
 def digitized():
-    with (DATA / "fan-2002-digitized.csv").open() as source:
-        return {
-            (float(r["radius"]), r["branch"]): float(r["frequency"])
-            for r in csv.DictReader(source)
-        }
+    return {
+        (float(r["radius"]), r["branch"]): float(r["frequency"])
+        for r in table("fan-2002-digitized.csv")
+    }
 
 
 def paper_frequency(radius, branch, rows):
@@ -219,13 +217,13 @@ def derived(values):
 
 def compare(rows):
     """Add errors against both references, gaps and splitting."""
-    table = index(rows)
+    indexed = index(rows)
 
     def values(source, setting, radius):
         if source == "paper":
-            return {b: paper_frequency(radius, b, table) for b in BRANCHES}
+            return {b: paper_frequency(radius, b, indexed) for b in BRANCHES}
         return {
-            b: float(table[source, setting, radius, b]["frequency"]) for b in BRANCHES
+            b: float(indexed[source, setting, radius, b]["frequency"]) for b in BRANCHES
         }
 
     output = []
@@ -238,19 +236,8 @@ def compare(rows):
             entries = found | derived(found)
             references = (paper | derived(paper), meep | derived(meep))
             for name, value in entries.items():
-                if source == "paper":
-                    row = {
-                        "source": source,
-                        "version": version,
-                        "setting": setting,
-                        "radius": radius,
-                        "branch": name,
-                        "frequency": f"{value:.7f}",
-                        "q": "",
-                        "overlap": "",
-                    }
-                elif name in BRANCHES:
-                    row = dict(table[source, setting, radius, name])
+                if source != "paper" and name in BRANCHES:
+                    row = dict(indexed[source, setting, radius, name])
                 else:
                     row = {
                         "source": source,
@@ -276,7 +263,7 @@ def plot(rows, path):
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
 
-    table = index(rows)
+    indexed = index(rows)
     figure, axis = plt.subplots(figsize=(7, 5))
     paper = digitized()
     for name in ("doublet", "upper_singlet", "lower_singlet"):
@@ -297,7 +284,10 @@ def plot(rows, path):
         ):
             axis.plot(
                 RADII,
-                [float(table[source, setting, r, branch]["frequency"]) for r in RADII],
+                [
+                    float(indexed[source, setting, r, branch]["frequency"])
+                    for r in RADII
+                ],
                 style,
                 color=color,
                 label=f"{name} {branch.replace('doublet_x', 'doublet')}",
@@ -318,18 +308,14 @@ def main():
     if args.meep:
         meep = run_meep(args.processes)
     else:
-        with (DATA / "fan-2002.csv").open() as source:
-            meep = [
-                r
-                for r in csv.DictReader(source)
-                if r["source"] == "meep" and r["branch"] in BRANCHES
-            ]
+        meep = [
+            r
+            for r in table("fan-2002.csv")
+            if r["source"] == "meep" and r["branch"] in BRANCHES
+        ]
     rows = compare(meep + caladan_rows())
     args.output.mkdir(parents=True, exist_ok=True)
-    with (args.output / "fan-2002.csv").open("w", newline="") as sink:
-        writer = csv.DictWriter(sink, list(rows[0]), lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(rows)
+    write(args.output / "fan-2002.csv", rows)
     try:
         plot(rows, args.output / "fan-2002.svg")
     except ImportError:

@@ -2,6 +2,7 @@ import math
 import unittest
 
 from scipy.integrate import quad
+from stacks import liang_2011
 
 import caladan as cal
 
@@ -28,20 +29,8 @@ class ModeTests(unittest.TestCase):
         self.assertLess(h * self.width / 2, math.pi / 2)
         self.assertAlmostEqual(h * math.tan(h * self.width / 2) / decay, 1, delta=1e-11)
 
-    def liang_guide(self):
-        a = 295e-9
-        host = cal.Material("GaAs", 3.57)
-        clad = cal.Material("AlGaAs", 3.32)
-        hole = cal.Circle(a * math.sqrt(0.16 / math.pi), self.air)
-        layers = [
-            cal.Layer(host, 0.2 * a),
-            cal.Layer(host, 0.4 * a, pattern=hole),
-            cal.Layer(cal.Material("active", math.sqrt(12.8603)), 0.3 * a, active=True),
-        ]
-        return cal.Structure(self.lattice, layers, lower=clad, upper=clad)
-
     def test_liang_bragg_reference(self):
-        guide = self.liang_guide()
+        guide = liang_2011()
         a = 295e-9
         result = cal.solve_bragg(guide)
         self.assertAlmostEqual(
@@ -52,7 +41,7 @@ class ModeTests(unittest.TestCase):
         self.assertEqual(result.residual, result.mode.beta - math.tau / a)
 
     def test_liang_profile(self):
-        guide = self.liang_guide()
+        guide = liang_2011()
         a = 295e-9
         # Reference: Independent transfer-matrix Bragg root, rounded to ten decimals.
         mode = cal.solve_te(guide, a / 0.2969443003)
@@ -99,7 +88,7 @@ class ModeTests(unittest.TestCase):
             )
 
     def test_bragg_overlaps_include_tails_and_ignore_field_scale(self):
-        result = cal.solve_bragg(self.liang_guide())
+        result = cal.solve_bragg(liang_2011())
         self.assertAlmostEqual(sum(result.overlaps), 1, delta=1e-12)
         self.assertEqual(result.active_overlap, result.overlaps[3])
         self.assertEqual(result.patterned_overlap, result.overlaps[2])

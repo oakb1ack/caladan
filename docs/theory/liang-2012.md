@@ -29,7 +29,7 @@ Use a = 295 nm, air area fraction f = 0.16 and L = 70 µm. Both designs use a sq
 | GaAs | 20 | 3.524 |
 | p-AlGaAs | 1500 | 3.307 |
 
-**Available now.** With [Caladan’s conventions](../../README.md#geometry-and-conventions), convert lengths to metres and use an air disk of radius a√(f/π) in GaAs. The derived zero harmonic is 10.59160384. Use its square root for the averaged waveguide index. Keep the actual GaAs background for nonzero harmonics. A uniform averaged layer would erase the coupling.
+With [Caladan’s conventions](../../README.md#geometry-and-conventions), convert lengths to metres and use an air disk of radius a√(f/π) in GaAs. The derived zero harmonic is 10.59160384. Use its square root for the averaged waveguide index. Keep the actual GaAs background for nonzero harmonics. A uniform averaged layer would erase the coupling.
 
 **Comparison plan.** Start with the 14 sections reported in Fig. 2, then refine independently. Match modes by field symmetry and detuning across refinements. Compare dimensionless αL against Table 2 at its published precision.
 
@@ -45,8 +45,6 @@ For mode A, expect an azimuthally polarized ring for CC and a single, nearly y-p
 ## Scope for Caladan
 
 The [current library](../../README.md) supports both geometries, the finite eigenproblem and [vector far fields](#vector-far-fields). Reconcile the paper’s positive gain parameter (§2) with Caladan’s positive imaginary index for attenuation before introducing complex materials. The active flag only labels a layer. Linear threshold ordering predicts onset under the model assumptions and cannot establish above-threshold stability, current threshold or absolute output power.
-
-The [finite-cavity milestone](https://github.com/oakb1ack/caladan/milestone/2) tracks the [open-edge discretization](https://github.com/oakb1ack/caladan/issues/14), [threshold and power checks](https://github.com/oakb1ack/caladan/issues/15) and [vector beam reconstruction](https://github.com/oakb1ack/caladan/issues/16).
 
 ## Staggered solve
 

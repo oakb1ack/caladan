@@ -1,6 +1,5 @@
 """Fan and Joannopoulos (2002) Fig. 4, lowest group at Gamma."""
 
-import csv
 import math
 import sys
 import unittest
@@ -11,8 +10,7 @@ from scipy.optimize import brentq
 sys.path.insert(0, str(Path(__file__).parents[1] / "examples"))
 
 import fan_2002 as fan
-
-ROOT = Path(__file__).parents[1]
+from records import table
 
 RADII = (0.0, 0.05, 0.10, 0.15, 0.20)
 BRANCHES = ("doublet_x", "doublet_y", "singlet_minus", "singlet_plus")
@@ -26,15 +24,6 @@ def slab_frequency():
         return h * math.tan(h / 4) - math.tau * math.sqrt(1 - u * u)
 
     return brentq(mismatch, 1 / math.sqrt(12) + 1e-9, 0.40, xtol=1e-14)
-
-
-def recorded():
-    with (ROOT / "docs/theory/fan-2002.csv").open() as source:
-        rows = list(csv.DictReader(source))
-    return {
-        (r["source"], int(r["setting"]), float(r["radius"]), r["branch"]): r
-        for r in rows
-    }
 
 
 class CaladanTests(unittest.TestCase):
@@ -61,7 +50,7 @@ class CaladanTests(unittest.TestCase):
 class RecordedTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.rows = recorded()
+        cls.rows = fan.index(table("fan-2002.csv"))
 
     def frequency(self, source, setting, radius, branch):
         return float(self.rows[source, setting, radius, branch]["frequency"])

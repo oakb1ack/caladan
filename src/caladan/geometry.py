@@ -117,6 +117,12 @@ class Lattice:
             u, v = reduced, u
 
 
+def _check_inclusion(inclusion: Circle | _Triangle) -> None:
+    if not isinstance(inclusion.material, Material):
+        raise TypeError("material must be a Material")
+    object.__setattr__(inclusion, "center", _vector(inclusion.center))
+
+
 @dataclass(frozen=True, slots=True)
 class Circle:
     """Circular inclusion with Cartesian center and radius in metres."""
@@ -127,9 +133,15 @@ class Circle:
 
     def __post_init__(self) -> None:
         _positive(self.radius, "radius")
-        if not isinstance(self.material, Material):
-            raise TypeError("material must be a Material")
-        object.__setattr__(self, "center", _vector(self.center))
+        _check_inclusion(self)
+
+    def _overlaps(self, u: Vector, v: Vector) -> bool:
+        return 2 * self.radius > math.hypot(*u)
+
+    def _integral(self, gx: float, gy: float) -> float:
+        x = self.radius * math.hypot(gx, gy)
+        form = 1.0 if x == 0 else 2 * float(j1(x)) / x
+        return math.pi * self.radius**2 * form
 
 
 @dataclass(frozen=True, slots=True)
@@ -140,9 +152,7 @@ class _Triangle:
 
     def __post_init__(self) -> None:
         _positive(self.side, "side")
-        if not isinstance(self.material, Material):
-            raise TypeError("material must be a Material")
-        object.__setattr__(self, "center", _vector(self.center))
+        _check_inclusion(self)
 
     def _overlaps(self, u: Vector, v: Vector) -> bool:
         width, offset = self._shape()
@@ -244,12 +254,8 @@ class Structure:
         for layer in stack:
             if not isinstance(layer, Layer):
                 raise TypeError("each layer must be a Layer")
-            if isinstance(
-                layer.pattern, Circle
-            ) and 2 * layer.pattern.radius > math.hypot(*u):
-                raise ValueError("circle overlaps a periodic copy")
-            if isinstance(layer.pattern, _Triangle) and layer.pattern._overlaps(u, v):
-                raise ValueError("triangle overlaps a periodic copy")
+            if layer.pattern is not None and layer.pattern._overlaps(u, v):
+                raise ValueError("pattern overlaps a periodic copy")
         object.__setattr__(self, "lattice", lattice)
         object.__setattr__(self, "_layers", stack)
 
@@ -294,12 +300,7 @@ class Structure:
 
         b1, b2 = self.lattice.b1, self.lattice.b2
         gx, gy = m * b1[0] + n * b2[0], m * b1[1] + n * b2[1]
-        if isinstance(hole, Circle):
-            x = hole.radius * math.hypot(gx, gy)
-            form = 1.0 if x == 0 else 2 * float(j1(x)) / x
-            integral = math.pi * hole.radius**2 * form
-        else:
-            integral = hole._integral(gx, gy)
+        integral = hole._integral(gx, gy)
         phase = -(gx * hole.center[0] + gy * hole.center[1])
         contrast = hole.material.epsilon - background
         return value + contrast * (integral / self.lattice.area) * cmath.exp(1j * phase)
