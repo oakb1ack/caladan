@@ -53,6 +53,8 @@ python -m benchmarks.rcwa.polarization > benchmarks/rcwa/polarization.csv
 - Plain cutoffs of 5, 10 and 20 are in [band_edges.csv](band_edges.csv). From 10 to 20 they change the bright Q by at most 1.3%, that of ET mode A by up to 13% and that of ET mode B by up to 21%, both for air holes.
 - From 197 to 397 orders, RCWA changes the Q for air holes by at most 1% for bright modes, 12% for ET mode A and 35% for ET mode B, and frequencies by up to 0.00012. The sharp corners of ET converge slowest.
 
+See the [extended weak-pole refinement](weak.md) for up to 613 requested orders, separate fit-window checks and remaining uncertainty. The table above retains the original reference settings.
+
 ## Bands near Γ
 
 The four bands of the same stack as the in-plane wavevector q leaves Γ, along x and along the diagonal, for circles and triangles with a hole index of 2.5 and 3.
