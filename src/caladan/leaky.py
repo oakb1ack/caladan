@@ -39,7 +39,10 @@ class LeakyMode:
         bottom = edges[np.maximum(j - 1, 0)]
         top = edges[np.minimum(j, len(edges) - 1)]
         up, down = self._waves[:, j]
-        return up * np.exp(1j * q * (z - bottom)) + down * np.exp(1j * q * (top - z))
+        # Why: In a closed exterior the absent incoming wave would overflow.
+        rise = np.where(up == 0, 0, z - bottom)
+        fall = np.where(down == 0, 0, top - z)
+        return up * np.exp(1j * q * rise) + down * np.exp(1j * q * fall)
 
 
 def solve_leaky_te(

@@ -19,6 +19,14 @@ class LeakyTests(unittest.TestCase):
         self.assertLess(errors[-1], errors[0] / 14)
         self.assertAlmostEqual(beta.real / mode.beta.real, 1, delta=2e-5)
 
+    def test_field_decays_into_air(self):
+        mode = cal.solve_leaky_te(guide(400e-9), WAVELENGTH, effective_index=1.57)
+        with np.errstate(over="raise", invalid="raise"):
+            self.assertAlmostEqual(mode.field(100e-6), 0)
+            near, far = mode.field([600e-9, 100e-6])
+        self.assertGreater(abs(near), 0)
+        self.assertAlmostEqual(far, 0)
+
     def test_barrier_limit(self):
         sample = guide(400e-9)
         bound = cal.solve_te(
