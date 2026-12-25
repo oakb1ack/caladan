@@ -18,6 +18,8 @@ Each directory compares Caladan with published results. It holds the scripts, re
 | [liu_2012](liu_2012) | Transmission of the same slab | S4 |
 | [cerjan_2019](cerjan_2019) | Bound states of a slab between columns | Meep |
 
+Compare intended and exported periodic geometries in the [mask readback study](mask).
+
 See [solver cost](cost) for separate timing and peak memory measurements on Linux.
 
 Rerun every benchmark that needs only Caladan, and compare it with the recorded data. This takes about six minutes. Give names to run only some.
