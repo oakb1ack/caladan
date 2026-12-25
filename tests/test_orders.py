@@ -29,8 +29,11 @@ class OrderTests(unittest.TestCase):
             },
         )
         self.assertEqual(len(found["lower"]), 9)
-        self.assertEqual(len(slab.diffraction_orders(A * (1 + 1e-8))["upper"]), 1)
-        self.assertEqual(len(slab.diffraction_orders(A * (1 - 1e-8))["upper"]), 5)
+        for sign in (-1, 1):
+            near = slab.diffraction_orders(A * (1 + sign * 5e-13))
+            self.assertEqual(near["upper"][1, 0], "grazing")
+        self.assertEqual(len(slab.diffraction_orders(A * (1 + 2e-12))["upper"]), 1)
+        self.assertEqual(len(slab.diffraction_orders(A * (1 - 2e-12))["upper"]), 5)
 
     def test_skew_and_shifted_light_cone(self):
         lattice = cal.Lattice((A, 0), (2.4 * A, 0.6 * A))

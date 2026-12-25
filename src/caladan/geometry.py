@@ -611,9 +611,11 @@ class Structure:
 
         Supply vacuum wavelength in metres and in-plane wavevector in rad/m.
         The "lower" and "upper" dictionaries map (m,n) to "propagating" or
-        "grazing". Evanescent orders are omitted. This is a kinematic check
-        only. It gives no diffraction efficiencies and does not extend the
-        zeroth-order radiation model used by the four-wave solver.
+        "grazing". A relative difference of at most 1e-12 between the in-plane
+        wavenumber and the medium wavenumber counts as grazing to allow for
+        roundoff in the reciprocal lattice. Evanescent orders are omitted.
+        This kinematic check gives no diffraction efficiencies and does not
+        extend the zeroth-order radiation model used by the four-wave solver.
         """
         _positive(wavelength, "wavelength")
         x, y = _vector(wavevector)
