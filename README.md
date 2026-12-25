@@ -104,6 +104,8 @@ The [constrained search](examples/optimization) compares a grid with three local
 
 ## Wavelength-dependent indices
 
+For measured data, [examples/tabulated_index.py](examples/tabulated_index.py) uses a synthetic table of vacuum wavelength, refractive index and extinction. Supply the input unit and query in metres. Use the intersection of all tables’ ranges for the Bragg search. The TE profile uses the real part of the averaged permittivity. The Bragg reference reports absorption to first order. The example checks absorption separately with `solve_stack`, which retains the complex index.
+
 [`examples/algaas.py`](examples/algaas.py) finds the Bragg wavelength of a patterned GaAs film between AlGaAs claddings and computes its band edges. It uses `cal.algaas_index(x, wavelength)`, the real index at 23 °C from [Gehrsitz et al.](https://doi.org/10.1063/1.373462). The Al mole fraction runs from 0 (GaAs) to 1 (AlAs). Supply vacuum wavelengths in metres, from 730 nm to below 3 µm, with photon energy at least 30 meV below the direct gap. The model omits absorption and strain. See the [sample comparisons](benchmarks/gehrsitz_2000).
 
 ## Validation
