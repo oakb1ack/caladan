@@ -11,6 +11,7 @@
 ### Added
 
 - Include refraction and angle-dependent reflection with `solve_far_field(mode, structure=structure)`, and choose the observation medium with `medium`. Light from an AlGaAs cladding loses 29% of its power at an air surface. ([#195](https://github.com/oakb1ack/caladan/issues/195))
+- Use [tabulated optical constants](examples/tabulated_index.py) in a dispersive Bragg calculation with explicit wavelength units. ([#334](https://github.com/oakb1ack/caladan/issues/334))
 - Compute Ex, Ey and Hz inside one cell with `solve_cell_field`, split into the four guided waves, the radiation and the higher orders. [`examples/cell_field.py`](examples/cell_field.py) plots the four band-edge modes. ([#102](https://github.com/oakb1ack/caladan/issues/102))
 - Estimate device-to-device variation in threshold power loss, wavelength and mode margin with [`examples/fabrication/tolerances.py`](examples/fabrication/tolerances.py). ([#97](https://github.com/oakb1ack/caladan/issues/97))
 - Follow the modes of finite cavities through a design sweep with `track_finite_modes`. It reports the loss rank, missing modes and ambiguous matches. `examples/track_modes.py` shows two modes that exchange their loss order. ([#202](https://github.com/oakb1ack/caladan/issues/202))

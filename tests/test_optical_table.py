@@ -9,6 +9,8 @@ from examples.tabulated_index import SAMPLES, OpticalTable
 class OpticalTableTests(unittest.TestCase):
     def test_samples_and_linear_interpolation(self):
         index = OpticalTable(SAMPLES, unit="nm")
+        self.assertAlmostEqual(index(900e-9), 3.55 + 0.003j)
+        self.assertAlmostEqual(index(1050e-9), 3.50 + 0.001j)
         for nm, n, k in SAMPLES:
             self.assertAlmostEqual(index(nm * 1e-9), complex(n, k))
         for scale, unit in ((1e-6, "m"), (1, "um"), (1000, "nm")):

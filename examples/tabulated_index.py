@@ -52,9 +52,14 @@ class OpticalTable:
 
     def __call__(self, wavelength):
         low, high = self.bounds
-        if not low <= wavelength <= high:
+        # Why: Converting a sample to metres can round one ulp away from a literal.
+        if (
+            not math.nextafter(low, -math.inf)
+            <= wavelength
+            <= math.nextafter(high, math.inf)
+        ):
             raise ValueError("vacuum wavelength outside measured range")
-        return complex(*self.interpolate(wavelength))
+        return complex(*self.interpolate(min(high, max(low, wavelength))))
 
 
 def main():
