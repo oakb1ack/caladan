@@ -13,6 +13,7 @@ Each directory compares Caladan with published results. It holds the scripts, re
 | [size_scaling](size_scaling) | Losses of cavities up to 16000 periods wide | None |
 | [rcwa](rcwa) | Radiation of a PCSEL with an air surface, and its validity range in hole index | grcwa |
 | [fan_2002](fan_2002) | Guided resonances of a slab in air | Meep |
+| [gme](gme) | Near-Γ bands and radiative decay in the Fan slab | Legume |
 | [cell_field](cell_field) | Field inside one cell of a slab in air | Meep |
 | [meep_2d](meep_2d) | Edge loss of finite 2D crystals | Meep |
 | [liu_2012](liu_2012) | Transmission of the same slab | S4 |
