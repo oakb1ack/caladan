@@ -29,6 +29,8 @@ python -m benchmarks.rcwa.surface > benchmarks/rcwa/surface.csv
 
 ## Validity range
 
+See the [controlled scattering comparison](scattering.md) for the contributions of the mode and radiation operator to weak loss.
+
 All four Γ-point modes of the Liang 2011 stack at a filling fraction of 0.16, as the index of the holes rises from air toward that of the host, 3.57. The holes are circles (CC) and equilateral triangles (ET).
 
 ```sh
