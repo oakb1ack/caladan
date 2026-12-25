@@ -38,7 +38,9 @@ def finite_difference(cells):
                 left, right = right, diagonal * right - left
         return (right - left) / h - top * (right + left) / 2
 
-    return newton(mismatch, 1.57 * k + 0.004j, tol=1e-10) / WAVELENGTH
+    # Why: SciPy 1.10 cannot choose its own second secant point for complex beta.
+    seed = 1.57 * k + 0.004j
+    return newton(mismatch, seed, x1=seed + 0.001, tol=1e-10) / WAVELENGTH
 
 
 def main():
