@@ -24,6 +24,7 @@ from benchmarks.liang_2011 import offset, tracking
 from benchmarks.liang_2011 import run as liang_2011
 from benchmarks.liang_2012 import beam, beam_figure, refinement, spectrum, thresholds
 from benchmarks.liu_2012 import run as liu
+from benchmarks.manifest import write_manifest
 from benchmarks.meep_2d import compare as meep_2d
 from benchmarks.rcwa import band_edges, bands, surface
 from benchmarks.records import table
@@ -449,7 +450,13 @@ def show(changes: list[Change]) -> None:
 def main(arguments=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m benchmarks", description=__doc__)
     parser.add_argument("names", nargs="*", help="benchmarks or files to run")
-    names = parser.parse_args(arguments).names
+    parser.add_argument(
+        "--manifest",
+        type=Path,
+        help="save run metadata and reference hashes to a new JSON file",
+    )
+    options = parser.parse_args(arguments)
+    names = options.names
     chosen = [
         r
         for r in records()
@@ -458,6 +465,12 @@ def main(arguments=None) -> int:
     known = {name for r in records() for name in (r.path, r.path.split("/")[0])}
     if unknown := set(names) - known:
         parser.error(f"unknown benchmark {', '.join(sorted(unknown))}")
+
+    if options.manifest:
+        try:
+            write_manifest(options.manifest, HERE, chosen)
+        except OSError as error:
+            parser.error(str(error))
 
     changes, errors = [], []
     for record in chosen:
