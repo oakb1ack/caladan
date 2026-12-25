@@ -22,6 +22,7 @@
 - Save couplings, modes and far fields with their structure, settings and version in one NPZ file with `save_results`, and read it with `load_results`. ([#68](https://github.com/oakb1ack/caladan/issues/68))
 - Report κ1D, κ2D±, R, I, μ and θpc of recent PCSEL papers with `coupling_coefficients`. ([#90](https://github.com/oakb1ack/caladan/issues/90))
 - Differentiate frequency, wavelength and power loss with any design parameter with `solve_sensitivities`, for periodic and finite modes. ([#96](https://github.com/oakb1ack/caladan/issues/96))
+- Separate changes in mode shape from changes in radiation in the [repeated scattering study](benchmarks/rcwa/scattering.py). ([#177](https://github.com/oakb1ack/caladan/issues/177))
 - `Coupling.repeated` holds what repeated scattering adds to the coupling matrix.
 - `solve_coupling` warns when large holes leave the guide so close to cutoff that repeated scattering diverges.
 
