@@ -34,7 +34,7 @@ python tools/check.py
 python tools/test.py
 ```
 
-Use `ruff format .` to apply formatting and inspect the diff. Add a single entry under **Unreleased** in the [changelog](CHANGELOG.md) for each user-visible change. Describe the impact and, for breaking changes, how users should update their code. Internal cleanup and CI-only changes can skip an entry.
+Use `python tools/check.py --fix` to apply formatting and safe fixes, and inspect the diff. Add a single entry under **Unreleased** in the [changelog](CHANGELOG.md) for each user-visible change. Describe the impact and, for breaking changes, how users should update their code. Internal cleanup and CI-only changes can skip an entry.
 
 Open a pull request targeting `main`. Include enough information for a reviewer to reproduce the result. Call out any untested cases. Incomplete verification or unexplained changes can delay review. Resolve review conversations and wait for the required **PR checks** before merging.
 

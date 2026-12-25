@@ -24,6 +24,18 @@ SLOW = (
 )
 
 
+def environment():
+    """Return the variables for a test process."""
+    # Why: BLAS threads of files that run side by side compete for the cores.
+    variables = {"OPENBLAS_NUM_THREADS": "1", **os.environ}
+    source = ROOT / "src"
+    if source.is_dir():
+        # Why: An environment shared by worktrees imports the checkout it was made in.
+        paths = str(source), variables.get("PYTHONPATH")
+        variables["PYTHONPATH"] = os.pathsep.join(filter(None, paths))
+    return variables
+
+
 def run(path):
     """Return the file name, exit code, output and duration in seconds."""
     start = time.perf_counter()
@@ -31,8 +43,7 @@ def run(path):
     result = subprocess.run(
         [sys.executable, *command, str(path.parent), "-p", path.name],
         cwd=ROOT,
-        # Why: BLAS threads of files that run side by side compete for the cores.
-        env={"OPENBLAS_NUM_THREADS": "1", **os.environ},
+        env=environment(),
         stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT,
         text=True,

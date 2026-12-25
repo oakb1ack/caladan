@@ -43,6 +43,19 @@ class RunnerTests(unittest.TestCase):
         code, output = self.run_files("--no-skips", a="self.skipTest('needs x')")
         self.assertTrue(code)
 
+    def test_the_source_beside_the_tests_is_imported(self):
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            package = root / "src" / "caladan"
+            package.mkdir(parents=True)
+            (package / "__init__.py").write_text("HERE = True\n")
+            (root / "tests").mkdir()
+            test = root / "tests" / "test_a.py"
+            test.write_text(CASE.format("import caladan; caladan.HERE"))
+            with mock.patch.object(runner, "ROOT", root):
+                _, code, output, _ = runner.run(test)
+        self.assertEqual(code, 0, output)
+
     def test_unknown_and_empty_files_fail(self):
         with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
             self.run_files("test_b.py", a="pass")
