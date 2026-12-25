@@ -1,9 +1,10 @@
 import math
-import time
 import unittest
+from unittest import mock
 
 import caladan as cal
 from benchmarks.liang_2012.device import structure
+from caladan import convergence
 
 
 class ConvergenceTests(unittest.TestCase):
@@ -35,9 +36,20 @@ class ConvergenceTests(unittest.TestCase):
         self.assertLess(best.uncertainty, 0.01 * best.value)
 
     def test_results_come_from_the_settings_shown(self):
-        started = time.perf_counter()
-        report = cal.check_convergence(self.guide, 300e-6)
-        self.assertLess(time.perf_counter() - started, 60)
+        with (
+            mock.patch.object(
+                convergence, "_solve_coupling", wraps=convergence._solve_coupling
+            ) as couplings,
+            mock.patch.object(
+                convergence, "solve_finite", wraps=convergence.solve_finite
+            ) as cavities,
+        ):
+            report = cal.check_convergence(self.guide, 300e-6)
+        # Why: Counting solves bounds the run time (#99) on a machine of any speed.
+        # Why: One coupling is in use and two studies need three each.
+        self.assertLessEqual(couplings.call_count, 7)
+        # Why: Two modes are followed to three values of three settings.
+        self.assertLessEqual(cavities.call_count, 18)
         self.assertEqual(report.sections.values, (20, 28, 40))
         self.assertEqual(report.cutoff.values, (5, 10, 20))
         self.assertEqual(report.order.values, (8, 16, 32))
