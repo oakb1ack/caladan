@@ -34,6 +34,7 @@ from .lasing import (
     solve_lasing,
     solve_threshold_gain,
 )
+from .leaky import LeakyMode, solve_leaky_te
 from .materials import algaas_index
 from .mode import (
     BraggReference,
@@ -71,6 +72,7 @@ __all__ = [
     "Incidence",
     "Lattice",
     "LasingModes",
+    "LeakyMode",
     "LightCurrent",
     "Linewidth",
     "Layer",
@@ -103,6 +105,7 @@ __all__ = [
     "solve_far_field",
     "solve_finite",
     "solve_lasing",
+    "solve_leaky_te",
     "solve_light_current",
     "solve_linewidth",
     "solve_mode_limit",

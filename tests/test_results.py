@@ -10,6 +10,7 @@ import numpy as np
 from stacks import PERIOD, liang_2011
 
 import caladan as cal
+from benchmarks.leakage.run import guide as open_guide
 from examples.carriers import WENZEL_2025
 
 
@@ -43,6 +44,7 @@ def others(guide, reference, mode, beam):
     point = cal.OperatingPoint(0.5, mode, carriers, 0.1, 0.1, (mode,), 3, 1e-6)
     study = cal.Study("order", (1, 2, 4), (1.0, 1.1, 1.12), (1, 2, 3), (1, 2, 3))
     return {
+        "leaky": cal.solve_leaky_te(open_guide(400e-9), 1e-6, effective_index=1.57),
         "circle": cal.Circle(50e-9, air),
         "ellipse": cal.Ellipse(50e-9, 40e-9, air),
         "polygon": cal.Polygon([(0, 0), (9e-8, 0), (0, 5e-8)], air),
