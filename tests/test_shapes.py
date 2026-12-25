@@ -4,7 +4,6 @@ import unittest
 import numpy as np
 
 import caladan as cal
-from caladan.geometry import _translations
 
 AIR = cal.Material("air", 1)
 HOST = cal.Material("host", 2)
@@ -181,19 +180,29 @@ class PolygonTests(unittest.TestCase):
                 u, v = cal.Lattice((1, 0), (shear, 1))._reduced_basis()
                 self.assertLessEqual(abs(np.dot(u, v)), np.dot(u, u) / 2)
 
-    def test_lattice_vectors_within_reach(self):
+    def test_periodic_circle_overlap_on_rotated_lattices(self):
         rng = np.random.default_rng(3)
         i, j = np.mgrid[-20:21, -20:21].reshape(2, -1, 1)
         for _ in range(50):
             turn = rng.uniform(0, math.tau)
             u = A * np.array([math.cos(turn), math.sin(turn)])
-            v = rng.uniform(-0.5, 0.5) * u + rng.uniform(1, 2) * np.array([-u[1], u[0]])
-            offset, reach = rng.uniform(-3 * A, 3 * A, 2), rng.uniform(1, 6) * A
-            every = i * u + j * v
-            near = every[np.hypot(*(every + offset).T) <= reach]
-            found = np.array(list(_translations(tuple(u), tuple(v), offset, reach)))
-            order = [np.lexsort(np.round(x / A, 6).T) for x in (near, found)]
-            np.testing.assert_allclose(found[order[1]], near[order[0]], atol=1e-9 * A)
+            v = rng.uniform(-0.5, 0.5) * u + rng.uniform(1, 1.5) * np.array(
+                [-u[1], u[0]]
+            )
+            offset = rng.uniform(-3 * A, 3 * A, 2)
+            distance = np.min(np.hypot(*(i * u + j * v + offset).T))
+            lattice = cal.Lattice(u, v)
+            for scale in (0.99, 1.01):
+                radius = scale * distance / 2
+                holes = [cal.Circle(radius, AIR), cal.Circle(radius, AIR, offset)]
+                with self.subTest(lattice=lattice, offset=offset, scale=scale):
+                    if scale > 1:
+                        with self.assertRaisesRegex(
+                            ValueError, "holes of the pattern overlap"
+                        ):
+                            guide(holes, lattice)
+                    else:
+                        guide(holes, lattice)
 
     def test_overlap_against_triangles(self):
         rng = np.random.default_rng(57)
