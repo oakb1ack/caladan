@@ -42,6 +42,8 @@ Caladan is in beta. Before 1.0, solver arguments, result fields and numerical de
 
 ## Example
 
+Browse the [runnable examples](examples/README.md) for materials, mode tracking, beams, current and design studies.
+
 Find the lasing mode of a 70 µm cavity with triangular air holes and its threshold power loss.
 
 ```python
