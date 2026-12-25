@@ -29,6 +29,10 @@ python -m benchmarks liang_2011 wenzel_2025/linewidth.csv
 
 The table shows the case of each quantity that changed most. The exit code is 1 if a change exceeds its limit. The limits are in [`__main__.py`](__main__.py).
 
+Run `python -m benchmarks liang_2011 --manifest run.json` with a fresh filename. Before computing, the runner records the selected CSV paths and SHA-256 digests, library versions, Git revisions when available, NumPy build-time BLAS information and thread environment settings. Keep the JSON alongside the comparison output. A manifest records the inputs even if the calculation later fails.
+
+A null revision means no local checkout was identified. Revisions describe HEAD and omit uncommitted edits. Unset thread variables leave scheduling to the runtime. The BLAS build configuration may differ from the libraries loaded at runtime.
+
 Each benchmark also runs as a module from the repository root after installing Caladan.
 
 ```sh
@@ -36,9 +40,3 @@ python -m benchmarks.fan_2002.run --output out
 ```
 
 Meep, S4, grcwa, cwt3d and matplotlib are optional. Without them, the scripts reuse the recorded results and skip the plots.
-
-## Record a comparison environment
-
-Run `python -m benchmarks liang_2011 --manifest run.json` with a fresh filename. Before computing, the runner records the selected CSV paths and SHA-256 digests, library versions, Git revisions when available, NumPy build-time BLAS information and thread environment settings. Keep the JSON alongside the comparison output. A manifest records the inputs even if the calculation later fails.
-
-A null revision means no local checkout was identified. Revisions describe HEAD and omit uncommitted edits. Unset thread variables leave scheduling to the runtime. The BLAS build configuration may differ from the libraries loaded at runtime.
