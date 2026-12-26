@@ -34,24 +34,25 @@ def design(shape):
     return patterned(stack, [hole])
 
 
-def patterned(stack, holes):
+def patterned(stack, holes, film=FILM):
     layers = stack.layers
-    layers[FILM] = replace(layers[FILM], pattern=holes)
+    layers[film] = replace(layers[film], pattern=holes)
     return cal.Structure(stack.lattice, layers, lower=stack.lower, upper=stack.upper)
 
 
-def readback(stack, path):
+def readback(stack, path, film=FILM):
     """Read the unrotated, origin-centered, single-material array written here."""
     import gdstk
 
     library = gdstk.read_gds(path)
     (top,) = library.top_level()
-    holes = stack.layers[FILM].holes
+    holes = stack.layers[film].holes
+    period = stack.lattice.a1[0]
     if len({h.material for h in holes}) != 1:
         raise ValueError("expected one hole material")
     cells = {}
     for polygon in top.get_polygons():
-        points = polygon.points * library.unit / PERIOD
+        points = polygon.points * library.unit / period
         cell = np.rint(points.mean(axis=0))
         local = points - cell
         if (polygon.layer, polygon.datatype) != (1, 0) or np.max(abs(local)) >= 0.5:
@@ -68,9 +69,10 @@ def readback(stack, path):
     return patterned(
         stack,
         [
-            cal.Polygon([tuple(v) for v in p * PERIOD], holes[0].material)
+            cal.Polygon([tuple(v) for v in p * period], holes[0].material)
             for p in center
         ],
+        film,
     )
 
 
