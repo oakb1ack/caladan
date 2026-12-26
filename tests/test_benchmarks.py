@@ -1,11 +1,13 @@
 import io
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
+from dataclasses import replace
 from pathlib import Path
+from unittest.mock import patch
 
 import numpy as np
 
-from benchmarks.__main__ import HERE, Record, compare, main, records
+from benchmarks.__main__ import EXTERNAL, HERE, Record, compare, main, records
 from benchmarks.records import table
 
 README = Path("README.md").read_text(encoding="utf-8")
@@ -80,6 +82,45 @@ class CompareTests(unittest.TestCase):
         self.assertIn("liu_2012 uses recorded reference data from S4", output)
         with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
             main(["unknown"])
+
+    def test_list_uses_registry_without_computing(self):
+        available = records()
+
+        def unexpected_compute():
+            self.fail("--list must not compute benchmarks")
+
+        listing = [replace(record, compute=unexpected_compute) for record in available]
+        with patch("benchmarks.__main__.records", return_value=listing):
+            code, output = self.run_main("--list")
+            self.assertEqual(code, 0)
+            listed = output.splitlines()
+            self.assertEqual(
+                {line.strip() for line in listed if line.startswith("  ")},
+                {record.path for record in available},
+            )
+            for group in {record.path.split("/")[0] for record in available}:
+                annotation = (
+                    f" (uses recorded reference data from {EXTERNAL[group]})"
+                    if group in EXTERNAL
+                    else ""
+                )
+                self.assertIn(group + annotation, listed)
+            code, output = self.run_main("--list", "liu_2012/resonance.csv")
+            self.assertEqual(code, 0)
+            self.assertEqual(
+                output.splitlines(),
+                [
+                    "liu_2012 (uses recorded reference data from S4 and Meep)",
+                    "  liu_2012/resonance.csv",
+                ],
+            )
+            for args in (
+                ("--list", "unknown"),
+                ("--list", "--checkpoint-dir", "unused"),
+                ("--list", "--manifest", "unused.json"),
+            ):
+                with self.subTest(args=args), self.assertRaises(SystemExit):
+                    self.run_main(*args)
 
     def test_every_limited_column_is_recorded(self):
         for record in records():
