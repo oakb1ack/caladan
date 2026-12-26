@@ -1,4 +1,15 @@
-"""Compare a Fan slab with Legume using the four resonant Fourier harmonics."""
+"""Compare a Fan slab with Legume using the four resonant Fourier harmonics.
+
+Wavevectors are in 2π/a. Frequencies and power decay rates are in 2πc/a, and their ratio
+is the radiative Q. Legume reports the imaginary frequency, which is half the power decay.
+Caladan uses the fundamental TE guide and repeated scattering at cutoff 15. Legume uses
+the sector of the symmetric slab with an even in-plane electric field.
+
+Match modes by the field at the midplane. Project Legume's Ey at (±1, 0) and Ex at (0, ±1)
+in Rx, Sx, Ry, Sy order and maximize the summed squared overlap. The bright pair at Γ is
+degenerate, so compare its mean and the largest angle between the two subspaces. Labels
+follow Caladan's order in frequency, which Legume reverses along the diagonal.
+"""
 
 import csv
 import math

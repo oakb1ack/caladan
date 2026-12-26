@@ -1,4 +1,10 @@
-"""Compare guided modes and coupling matrices with Wenzel et al. (2025)."""
+"""Compare guided modes and coupling matrices with Wenzel et al. (2025).
+
+layers.csv holds Table I and matrices.csv Table IV. The paper uses exp(+iωt), so its
+matrices are conjugated. The origin is read from its Fig. 1b, where the square around the
+triangle is centered in the cell. Layers 1 and 18 have a higher index than the mode and
+are replaced by the cladding next to them. Nothing is fitted.
+"""
 
 import warnings
 from pathlib import Path
