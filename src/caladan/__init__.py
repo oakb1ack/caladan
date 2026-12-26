@@ -47,6 +47,7 @@ from .mode import (
 from .output import LightCurrent, Linewidth, solve_light_current, solve_linewidth
 from .periodic import (
     PeriodicMode,
+    band_curvature,
     group_velocity,
     solve_bands,
     solve_periodic,
@@ -97,6 +98,7 @@ __all__ = [
     "TEMode",
     "ThresholdGain",
     "algaas_index",
+    "band_curvature",
     "check_convergence",
     "coupling_coefficients",
     "group_velocity",

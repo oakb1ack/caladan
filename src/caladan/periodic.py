@@ -8,7 +8,7 @@ from scipy.constants import c
 from scipy.optimize import linear_sum_assignment
 
 from .coupling import Coupling
-from .geometry import _group_equal, _positive
+from .geometry import _group_equal, _integer, _positive
 from .mode import BraggReference, _require_wavenumber
 
 # Why: Rx and Sx carry Ey along +x and -x, and Ry and Sy carry Ex along +y and -y.
@@ -128,6 +128,49 @@ def solve_bands(
     range in which the bands hold.
     """
     return track_modes(solve_periodic(coefficients, reference, q) for q in path)
+
+
+def band_curvature(
+    coefficients: Coupling | np.ndarray,
+    reference: BraggReference,
+    band: int,
+    *,
+    step: float,
+) -> np.ndarray:
+    """Estimate the 2 × 2 Hessian of angular frequency at Γ in m²/s.
+
+    band is the zero-based frequency rank at Γ. Follow its field independently
+    to (±step, 0), (0, ±step) and (±step, ±step) in rad/m. The rows and
+    columns are x, y. Halve step to check the second-order differences before
+    roundoff dominates. Keep the corners near Γ as in solve_periodic.
+
+    Raise ValueError for a degenerate band or if the Γ field does not put
+    more than half its power in exactly one sampled eigenspace.
+    """
+    band = _integer(band, "band", 0, 3)
+    _positive(step, "step")
+    center = solve_periodic(coefficients, reference)
+    if any(band in group and len(group) > 1 for group, _ in _subspaces(center)):
+        raise ValueError("band is degenerate at Γ")
+    mode = center[band]
+
+    def shift(x: int, y: int) -> float:
+        modes = solve_periodic(coefficients, reference, (x * step, y * step))
+        matches = []
+        for group, basis in _subspaces(modes):
+            share = np.linalg.norm(basis.conj().T @ mode.amplitudes) ** 2
+            if abs(share - 0.5) < 1e-12:
+                raise ValueError("ambiguous band at sample, reduce step")
+            if share > 0.5:
+                matches.append(group)
+        if len(matches) != 1 or len(matches[0]) != 1:
+            raise ValueError("ambiguous or degenerate band at sample, reduce step")
+        return modes[matches[0][0]].detuning - mode.detuning
+
+    xx = shift(1, 0) + shift(-1, 0)
+    yy = shift(0, 1) + shift(0, -1)
+    xy = (shift(1, 1) + shift(-1, -1) - shift(1, -1) - shift(-1, 1)) / 4
+    return np.array([[xx, xy], [xy, yy]]) * (c / reference.group_index / step**2)
 
 
 def _subspaces(modes: Sequence[PeriodicMode]) -> list[tuple[list[int], np.ndarray]]:
