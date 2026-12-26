@@ -24,6 +24,7 @@
 - Compute the far field through the lower surface with `solve_far_field(mode, surface="lower")`. The upper surface stays the default. `Coupling.lower_waves` holds the emitted amplitudes. ([#203](https://github.com/oakb1ack/caladan/issues/203))
 - Read polarization maps and collect light over a cone with `FarField.stokes`. ([#198](https://github.com/oakb1ack/caladan/issues/198))
 - Export the holes of a finite cavity to a GDSII file with `write_gds`. `Circle.outline` and `Ellipse.outline` take the number of points. ([#200](https://github.com/oakb1ack/caladan/issues/200))
+- Measure how GDSII rounding and segmentation change wavelength and power loss in the [mask readback study](benchmarks/mask/README.md). ([#329](https://github.com/oakb1ack/caladan/issues/329))
 - Compare frequencies and radiative decay near Γ with [Legume](benchmarks/gme/README.md). ([#317](https://github.com/oakb1ack/caladan/issues/317))
 - Identify propagating and grazing diffraction orders in each cladding with `Structure.diffraction_orders`. ([#255](https://github.com/oakb1ack/caladan/issues/255))
 - Compute frequency and loss of the four bands near Γ with `solve_bands`, or at one wavevector with `solve_periodic(..., wavevector=(kx, ky))`. ([#61](https://github.com/oakb1ack/caladan/issues/61))
