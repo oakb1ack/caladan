@@ -21,6 +21,8 @@ Each directory compares Caladan with published results. It holds the scripts, re
 
 Check your own periodic design with Meep and S4 in one command with the [cross-check](crosscheck).
 
+The [own-frequency study](own_frequency) measures the effect of the fixed Bragg frequency and of guided TM modes.
+
 See [solver cost](cost) for separate timing and peak memory measurements on Linux.
 
 Rerun every benchmark that needs only Caladan, and compare it with the recorded data. This takes about six minutes. Give names to run only some.
