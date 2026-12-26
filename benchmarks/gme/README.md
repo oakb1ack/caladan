@@ -1,5 +1,7 @@
 # Caladan and Legume near Γ
 
+See also [the protected bound state at Γ](bic.md) for polarization winding and symmetry breaking.
+
 The [Fan slab](../fan_2002/README.md) has permittivity 12, thickness 0.5a, radius 0.1a and air on both sides. This comparison uses the fundamental TE guide in Caladan, repeated scattering at cutoff 15 and the even in-plane electric field sector of the symmetric slab in [Legume](https://legume.readthedocs.io/).
 
 ```sh
