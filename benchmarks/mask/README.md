@@ -1,19 +1,28 @@
 # What changes on the mask?
 
-Run from the repository root with the optional reader gdstk 1.0.3.
+Export a double lattice and an asymmetric polygon with `write_gds`, read the polygons back with the independent reader gdstk 1.0.3, and solve the unit cell again with the original stack.
 
 ```sh
-OPENBLAS_NUM_THREADS=1 python -m benchmarks.mask.run > benchmarks/mask/results.csv
+pip install gdstk==1.0.3
+python -m benchmarks.mask.run   # about two minutes, writes geometry.csv and modes.csv
 ```
 
-The [records](results.csv) compare a double lattice and an asymmetric polygon on the same vertical stack. Unit zero denotes the intended design. For every other row, export nine cells and read the polygons back in metres. Require layer 1, datatype 0, one hole material, a centered 295 nm square lattice and identical complete motifs strictly inside each cell. This reader is specific to these exports. It cannot reconstruct a general process stack from arbitrary GDSII.
+Largest change of the four modes against the intended design, at the default cutoff:
 
-Rebuild the patterned film from the center cell. Compare fill fraction, the real and imaginary parts of the (1,0) permittivity harmonic, vacuum wavelength and power loss. Match each mask to the intended periodic modes by field overlap at the same cutoff. The band label belongs to the intended mode. Values around 10⁻¹² cm⁻¹ in dark modes are numerical noise.
+| Database unit | Segments | Double lattice | | Polygon | |
+|---:|---:|---:|---:|---:|---:|
+| 1 nm | 64 | 60 pm | 1.73 cm⁻¹ | 22 pm | 1.96 cm⁻¹ |
+| 0.5 nm | 64 | 52 pm | 1.72 cm⁻¹ | 29 pm | 0.99 cm⁻¹ |
+| 0.1 nm | 64 | 1.4 pm | 0.05 cm⁻¹ | 0 | 0 |
+| 0.001 nm | 16 | 0.9 pm | 0.05 cm⁻¹ | | |
+| 0.001 nm | 32 | 0.1 pm | 0.005 cm⁻¹ | | |
 
-## Rounding and polygon approximation
+- **Rounding matters more than the number of segments.** Even 16 segments change less than a 0.5 nm grid, because the polygons keep the area of the circle. The polygon's vertices lie on the 0.1 nm grid.
+- **A finer grid is not always better.** From 1 to 0.5 nm the double lattice changes by about as much, with the opposite sign, and band B of the polygon shifts further.
+- **Fill fraction alone misses this.** At 1 nm that of the polygon changes by 0.005%, but the imaginary part of its (1, 0) harmonic by 6%.
+- **The lowest-loss band stays the same** in every case. Bands A and C of the double lattice stay dark.
+- **Numerical uncertainty:** between cutoffs of 10, 20 and the default, the changes at 1 and 0.5 nm move by at most 4.4 pm and 0.24 cm⁻¹. The absolute values move more, by up to 0.5 nm and 22 cm⁻¹, so only the changes are meaningful here.
 
-- For the polygon at 1 nm, the fill fraction changes by only −0.00000551 but the imaginary part of the harmonic changes from 0.08543 to 0.09079. At 0.1 nm the original vertices survive exactly.
-- For the double lattice at cutoff 10 with 64 segments, the change in D's power loss is +1.67, −1.76 and −0.06 cm⁻¹ at 1, 0.5 and 0.1 nm. At 0.1 nm with 16, 32 and 64 segments the shifts are +0.23, +0.50 and −0.06 cm⁻¹. Rounding can change direction under refinement.
-- For the same 1 nm double lattice, the shift is +1.62 cm⁻¹ at cutoff 5 and +1.67 cm⁻¹ at 10. The intended absolute loss changes by 12.01 cm⁻¹ between cutoffs. The difference between the two shifts is a sensitivity check, not an error bound.
+[geometry.csv](geometry.csv) holds the fill fraction and complex permittivity harmonics, [modes.csv](modes.csv) the wavelength and power loss. Unit 0 is the intended design. Modes are matched to it by field overlap and keep its labels.
 
-These are changes in a simulated periodic cell. Finite edges, etch bias, lithography and measured material variation require separate checks.
+The reader accepts only a centered 3 × 3 array of these square cells, with one hole material on layer 1/0, and rejects anything else. The check covers an infinite periodic crystal. It leaves out cavity edges, etch bias, lithography and material variation, which can be larger in a fabricated device.

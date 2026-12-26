@@ -1,8 +1,6 @@
 """Re-solve the interior of a 3 by 3 GDSII export. Needs gdstk."""
 
-import csv
 import math
-import sys
 import tempfile
 from dataclasses import replace
 from pathlib import Path
@@ -11,9 +9,18 @@ import numpy as np
 from scipy.constants import c
 
 import caladan as cal
+from benchmarks.records import write
 from examples.double_lattice import PERIOD, device
 
+HERE = Path(__file__).parent
 FILM = 2
+HARMONICS = (1, 0), (0, 1), (1, 1), (2, 0)
+# Why: The finest grid makes rounding negligible, so only the segments matter there.
+EXPORTS = {
+    "double": [(1, 64), (0.5, 64), (0.1, 64), (0.001, 16), (0.001, 32), (0.001, 64)],
+    "polygon": [(1, 64), (0.5, 64), (0.1, 64)],
+}
+CUTOFFS = 5, 10, 20, None
 
 
 def design(shape):
@@ -68,61 +75,67 @@ def readback(stack, path):
 
 
 def modes(stack, cutoff):
+    settings = {} if cutoff is None else {"cutoff": cutoff}
     return cal.solve_periodic(
-        cal.solve_coupling(stack, cutoff=cutoff), cal.solve_bragg(stack)
+        cal.solve_coupling(stack, **settings), cal.solve_bragg(stack)
     )
 
 
 def geometry(stack):
+    """Return the fill fraction and the complex permittivity harmonics of the film."""
     film = stack.layers[FILM]
     host = film.material.epsilon
     fill = (stack.epsilon_fourier(FILM, 0, 0) - host) / (
         film.holes[0].material.epsilon - host
     )
-    harmonic = stack.epsilon_fourier(FILM, 1, 0)
-    return fill.real, harmonic.real, harmonic.imag
+    return fill.real, [stack.epsilon_fourier(FILM, *order) for order in HARMONICS]
+
+
+def variants(shape, path):
+    """Yield the database unit in nm, the segments and the stack, intended one first."""
+    stack = design(shape)
+    yield 0, 0, stack
+    for unit, segments in EXPORTS[shape]:
+        cal.write_gds(path, stack, 3 * PERIOD, unit=unit * 1e-9, segments=segments)
+        yield unit, segments, readback(stack, path)
+
+
+def fixed(value, digits):
+    # Why: Adding zero drops the sign that rounding noise leaves on a zero.
+    return f"{round(value, digits) + 0.0:.{digits}f}"
 
 
 def main():
-    writer = csv.writer(sys.stdout, lineterminator="\n")
-    writer.writerow(
-        "shape,unit_nm,segments,cutoff,fill,re10,im10,band,wavelength_nm,power_loss_per_cm".split(
-            ","
-        )
-    )
+    shapes, bands = [], []
     with tempfile.TemporaryDirectory() as folder:
-        path = Path(folder) / "mask.gds"
-        for shape in ("double", "polygon"):
-            stack = design(shape)
-            variants = [(0, 0, stack)]
-            for unit, segments in [(1, 64), (0.5, 64), (0.1, 64)] + (
-                [(0.1, 16), (0.1, 32)] if shape == "double" else []
-            ):
-                cal.write_gds(
-                    path, stack, 3 * PERIOD, unit=unit * 1e-9, segments=segments
-                )
-                variants.append((unit, segments, readback(stack, path)))
-            for cutoff in (5, 10):
-                original = modes(stack, cutoff)
-                for unit, segments, candidate in variants:
-                    found = (
-                        original
-                        if candidate is stack
-                        else cal.track_modes([original, modes(candidate, cutoff)])[1]
-                    )
-                    for base, mode in zip(original, found, strict=True):
-                        writer.writerow(
-                            [
-                                shape,
-                                unit,
-                                segments,
-                                cutoff,
-                                *(f"{v:.8g}" for v in geometry(candidate)),
-                                base.label,
-                                f"{math.tau * c * 1e9 / mode.omega:.7f}",
-                                f"{mode.power_loss / 100:.7g}",
-                            ]
-                        )
+        for shape in EXPORTS:
+            stacks = list(variants(shape, Path(folder) / "mask.gds"))
+            for unit, segments, stack in stacks:
+                fill, harmonics = geometry(stack)
+                row = {"shape": shape, "unit_nm": unit, "segments": segments}
+                row["fill"] = fixed(fill, 8)
+                for (m, n), value in zip(HARMONICS, harmonics, strict=True):
+                    row[f"re{m}{n}"] = fixed(value.real, 7)
+                    row[f"im{m}{n}"] = fixed(value.imag, 7)
+                shapes.append(row)
+            for cutoff in CUTOFFS:
+                intended = modes(stacks[0][2], cutoff)
+                for unit, segments, stack in stacks:
+                    _, found = cal.track_modes([intended, modes(stack, cutoff)])
+                    bands += [
+                        {
+                            "shape": shape,
+                            "unit_nm": unit,
+                            "segments": segments,
+                            "cutoff": cutoff or "default",
+                            "band": base.label,
+                            "wavelength_nm": fixed(math.tau * c * 1e9 / mode.omega, 5),
+                            "power_loss_per_cm": fixed(mode.power_loss / 100, 5),
+                        }
+                        for base, mode in zip(intended, found, strict=True)
+                    ]
+    write(HERE / "geometry.csv", shapes)
+    write(HERE / "modes.csv", bands)
 
 
 if __name__ == "__main__":
