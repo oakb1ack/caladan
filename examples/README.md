@@ -1,6 +1,6 @@
 # Choose an example
 
-Install [Caladan](../README.md#install) and run the commands from the repository root. Results print to the terminal. For figures, install Matplotlib with `python -m pip install matplotlib`. The PNG paths below are relative to the current directory.
+Install [Caladan](../README.md#install) and run the commands from the repository root. Results print to the terminal. Figures need Matplotlib.
 
 ## Build and inspect a structure
 
@@ -19,12 +19,12 @@ Install [Caladan](../README.md#install) and run the commands from the repository
 | Command | What to look for |
 |---|---|
 | `python examples/design.py` | Rank four designs by power loss margin. The longer `--full --plot design.png` sweep needs Matplotlib for the plot. |
-| `python examples/band_curvature.py` | Refine the band A curvature tensor at Γ for circular and triangular holes of equal area. |
+| `python examples/band_curvature.py` | Curvature tensor of band A at Γ for two hole shapes. |
 | `python examples/track_modes.py` | Follow physical modes through a change in loss ranking. |
 | `python examples/cell_field.py modes.png` | See the field inside one period. Omit the filename for text only. |
 | `python examples/far_field.py beams.png` | Compare circular and triangular holes. Omit the filename for text only. |
-| `python examples/polarization_winding.py` | Count polarization-axis turns on a square at ±0.4° around the beam center. Refine from 20 to 160 samples to check for missed turns. |
-| `python examples/group_velocity.py` | Refine the signed group velocity of band A along +x near Γ. |
+| `python examples/polarization_winding.py` | Count turns of the polarization axis around the beam center. |
+| `python examples/group_velocity.py` | Group velocity of band A near Γ. |
 | `python examples/refraction.py` | Compare collection with and without angle-dependent refraction. |
 
 ## Estimate threshold and output
@@ -38,7 +38,7 @@ Install [Caladan](../README.md#install) and run the commands from the repository
 
 ## Longer studies
 
-These module commands use four processes. Set `OPENBLAS_NUM_THREADS=1` before running to limit contention. Allow several minutes depending on hardware.
+These commands use four processes and take several minutes. Set `OPENBLAS_NUM_THREADS=1` first.
 
 - `python -m examples.fabrication.tolerances` compares [fabrication spread](fabrication/README.md) for 32 and 64 devices.
 - `python -m examples.optimization.search` compares [constrained searches](optimization/README.md) with a grid and rechecks the best candidates.
