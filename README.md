@@ -64,6 +64,8 @@ result = cal.solve_lasing(cal.solve_coupling(structure), length=70e-6)
 print(f"threshold power loss {result.modes[0].power_loss / 100:.1f} /cm")
 ```
 
+It also warns that a guided TM mode lies close to the laser mode. Caladan leaves out TM modes, so the loss of this device may be wrong. [When Caladan warns](benchmarks/own_frequency/README.md#when-caladan-warns) shows by how much in other stacks.
+
 Check a structure by eye with [`examples/draw_structure.py`](examples/draw_structure.py):
 
 ![Layer stack and unit cell of the Liang 2012 device](docs/images/structure.png)
