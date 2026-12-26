@@ -1,4 +1,9 @@
-"""Re-solve the interior of a 3 by 3 GDSII export. Needs gdstk."""
+"""Re-solve the interior of a 3 by 3 GDSII export. Needs gdstk.
+
+Unit 0 in the tables is the intended design. Modes are matched to it by field overlap and
+keep its labels. The reader accepts only a centered 3 by 3 array of square cells with one
+hole material on layer 1/0, and rejects anything else.
+"""
 
 import math
 import tempfile
