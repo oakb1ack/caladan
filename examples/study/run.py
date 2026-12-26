@@ -2,6 +2,21 @@
 
 Run OPENBLAS_NUM_THREADS=1 python -m examples.study.run from the repository root. It
 overwrites the recorded data beside this file. Use examples.study.report to read it.
+
+1. Solve 100 candidates and keep those that meet the first four limits.
+2. Solve the three with the largest margin again with 44 sections, and with a plain cutoff
+   of 20. Drop any whose lasing mode changes.
+3. Sample 64 devices of each, with uniform deviations of 3 nm in triangle side, 4 nm in film
+   thickness and 2 nm in the active layer. Select the one with most passing devices, then
+   the larger margin.
+4. Score it with 64 new devices. Follow its lasing mode from the baseline.
+5. Compare its four modes at Γ with RCWA, up to 293 orders.
+6. Export it to GDSII, read a cell back and solve the cavity again.
+
+The range adds the changes from sections and cutoff, the grid error, the mask and the
+difference from RCWA. The last takes the largest relative difference of any band and
+applies it to the surface losses of both modes in opposite directions. This is cautious
+and not a confidence interval. The errors can move all devices together.
 """
 
 import json
