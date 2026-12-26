@@ -45,7 +45,13 @@ from .mode import (
     solve_te_modes,
 )
 from .output import LightCurrent, Linewidth, solve_light_current, solve_linewidth
-from .periodic import PeriodicMode, solve_bands, solve_periodic, track_modes
+from .periodic import (
+    PeriodicMode,
+    band_curvature,
+    solve_bands,
+    solve_periodic,
+    track_modes,
+)
 from .sensitivity import Sensitivity, solve_sensitivities
 from .stack import Incidence, StackResponse, solve_source, solve_stack
 from .storage import SavedResults, load_results, save_results
@@ -91,6 +97,7 @@ __all__ = [
     "TEMode",
     "ThresholdGain",
     "algaas_index",
+    "band_curvature",
     "check_convergence",
     "coupling_coefficients",
     "liang_indices",

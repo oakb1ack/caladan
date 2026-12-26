@@ -19,6 +19,7 @@ Install [Caladan](../README.md#install) and run the commands from the repository
 | Command | What to look for |
 |---|---|
 | `python examples/design.py` | Rank four designs by power loss margin. The longer `--full --plot design.png` sweep needs Matplotlib for the plot. |
+| `python examples/band_curvature.py` | Refine the band A curvature tensor at Γ for circular and triangular holes of equal area. |
 | `python examples/track_modes.py` | Follow physical modes through a change in loss ranking. |
 | `python examples/cell_field.py modes.png` | See the field inside one period. Omit the filename for text only. |
 | `python examples/far_field.py beams.png` | Compare circular and triangular holes. Omit the filename for text only. |
