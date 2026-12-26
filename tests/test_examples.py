@@ -77,6 +77,9 @@ class ExampleTests(unittest.TestCase):
         self.assertIn("far_field.py", outputs)
         self.assertIn("circular_hole.py", outputs)
 
+        turns = re.findall(r"winding ([-.0-9]+)", outputs["polarization_winding.py"])
+        self.assertEqual(list(map(float, turns)), [1.0] * 4 + [0.0] * 4)
+
         far_field = outputs["far_field.py"]
         circular = re.search(
             r"circular:.*?on-axis intensity / peak ([\d.]+)", far_field, re.S

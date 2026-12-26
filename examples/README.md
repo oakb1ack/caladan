@@ -22,6 +22,7 @@ Install [Caladan](../README.md#install) and run the commands from the repository
 | `python examples/track_modes.py` | Follow physical modes through a change in loss ranking. |
 | `python examples/cell_field.py modes.png` | See the field inside one period. Omit the filename for text only. |
 | `python examples/far_field.py beams.png` | Compare circular and triangular holes. Omit the filename for text only. |
+| `python examples/polarization_winding.py` | Count polarization-axis turns on a square at ±0.4° around the beam center. Refine from 20 to 160 samples to check for missed turns. |
 | `python examples/refraction.py` | Compare collection with and without angle-dependent refraction. |
 
 ## Estimate threshold and output
