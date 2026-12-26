@@ -222,7 +222,7 @@ class FrequencyTests(unittest.TestCase):
             self.assertAlmostEqual(ratio, 1, delta=0.015)
 
     def test_documented_excess_against_detuning(self):
-        # Why: These are the ranges, in percent, of the table in the README.
+        # Why: These are the ranges, in percent, of the table in frequency.py.
         ranges = {
             ("ET", 3.0): ((0.2, 0.35), (-1, 1)),
             ("ET", 2.5): ((0.4, 0.55), (1, 2)),
