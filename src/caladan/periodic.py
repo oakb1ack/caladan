@@ -227,3 +227,55 @@ def track_modes(
                 order[row] = replace(modes[i], amplitudes=v)
         tracked.append(tuple(order[row] for row in range(4)))
     return tracked
+
+
+def group_velocity(
+    path: Iterable[tuple[float, float]],
+    bands: Sequence[Sequence[PeriodicMode]],
+) -> np.ndarray:
+    """Return signed dω/ds in m/s for the four tracked bands along a path.
+
+    Pass the same (kx, ky) points in rad/m as to solve_bands and its result.
+    Each row corresponds to a point, each column to a tracked band. Distance s
+    increases along the path, so reversing the traversal reverses the sign.
+
+    Fit a quadratic through each interior point and its two neighbors, allowing
+    unequal spacing. Return NaN at endpoints, turns and wherever the three
+    samples include a degeneracy or lack unique field matches in either
+    direction. A unique match projects more than half the field power onto
+    its own band and less than half onto each other eigenspace. Refine the
+    path to check for unresolved crossings.
+    """
+    points = np.asarray(list(path), dtype=float)
+    if points.shape != (len(bands), 2) or len(bands) < 3:
+        raise ValueError("expected at least three wavevector pairs and matching bands")
+    if any(len(row) != 4 for row in bands):
+        raise ValueError("expected four tracked modes per point")
+    delta = np.diff(points, axis=0)
+    lengths = np.linalg.norm(delta, axis=1)
+    if not np.all(np.isfinite(lengths) & (lengths > 0)):
+        raise ValueError("expected finite wavevectors with nonzero steps")
+    tangents = delta / lengths[:, None]
+    straight = np.linalg.norm(np.diff(tangents, axis=0), axis=1) < 1e-10
+
+    # Why: Nonorthogonal fields can have more than one plausible match.
+    # Why: Check both directions and compare degenerate spaces as a whole.
+    spaces = [_subspaces(row) for row in bands]
+    clear = np.ones((len(delta), 4), dtype=bool)
+    for i in range(len(delta)):
+        for start, end in ((i, i + 1), (i + 1, i)):
+            fields = np.column_stack([mode.amplitudes for mode in bands[start]])
+            for group, basis in spaces[end]:
+                shares = np.sum(abs(basis.conj().T @ fields) ** 2, axis=0)
+                unique = shares < 0.5 - 1e-12
+                unique[group] = (len(group) == 1) & (shares[group] > 0.5 + 1e-12)
+                clear[i] &= unique
+
+    omega = np.array([[mode.omega for mode in row] for row in bands])
+    slopes = np.diff(omega, axis=0) / lengths[:, None]
+    left, right = lengths[:-1, None], lengths[1:, None]
+    derivative = (right * slopes[:-1] + left * slopes[1:]) / (left + right)
+    result = np.full(omega.shape, np.nan)
+    valid = straight[:, None] & clear[:-1] & clear[1:]
+    result[1:-1] = np.where(valid, derivative, np.nan)
+    return result
