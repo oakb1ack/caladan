@@ -10,6 +10,7 @@
 
 ### Added
 
+- Trace a symmetry-protected bound state in the Fan slab and compare its radiation with Legume. ([#333](https://github.com/oakb1ack/caladan/issues/333))
 - Discover selectable benchmark names and CSV paths without solving with `python -m benchmarks --list`. ([#282](https://github.com/oakb1ack/caladan/issues/282))
 - Estimate substrate leakage with `solve_leaky_te` for a lossless vertical guide with a high-index exterior. ([#75](https://github.com/oakb1ack/caladan/issues/75))
 - Run `python tools/check_release.py v0.1.0` with a candidate tag to check release metadata locally before tagging.
