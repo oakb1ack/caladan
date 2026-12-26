@@ -4,6 +4,15 @@ Every solver reports the same six channels at the middle of the patterned film: 
 cell averages of Ex and Ey, and those of Ey and Ex weighted with the cosine and sine
 of 2πx/a and 2πy/a. The last four give the four waves Rx, Sx, Ry and Sy.
 Frequencies are ωa/2πc and fields vary as exp(-iωt).
+
+Light polarized as the mode emits drives the crystal at Γ. S4 records the channels over
+frequency, and Meep over time after a pulse. A pole f gives Q = f / (2|Im f|). The overlap is
+the share of the four waves that lies in Caladan's mode, or in the span of a degenerate
+pair. Below 0.5 it counts as another mode.
+
+The remaining error is the last change times r / (1 - r), where r is the ratio of the last
+two changes, and one to three times the last change. It assumes refinements by equal
+factors. A replay fits the raw data again and keeps Caladan's recorded values.
 """
 
 import numpy as np

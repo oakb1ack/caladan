@@ -6,6 +6,12 @@
 
 finite needs only Caladan. thickness and limit also need grcwa. Each writes its CSV beside this
 file. See README.md.
+
+At threshold, gain cancels the loss and the frequency of a mode is real. The cavity then
+needs the matrix at that frequency. The model shared uses one matrix, at the frequency of
+the lasing mode, and own repeats this for each of the four lowest modes. A mode without
+gain also depends on the slope of the matrix with frequency, which is energy stored
+outside the four waves.
 """
 
 import math
