@@ -48,6 +48,7 @@ from .output import LightCurrent, Linewidth, solve_light_current, solve_linewidt
 from .periodic import (
     PeriodicMode,
     band_curvature,
+    group_velocity,
     solve_bands,
     solve_periodic,
     track_modes,
@@ -100,6 +101,7 @@ __all__ = [
     "band_curvature",
     "check_convergence",
     "coupling_coefficients",
+    "group_velocity",
     "liang_indices",
     "load_results",
     "save_results",

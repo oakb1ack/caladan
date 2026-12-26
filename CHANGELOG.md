@@ -10,6 +10,7 @@
 
 ### Added
 
+- Compute signed group velocities along a piecewise straight wavevector path with `group_velocity`. ([#254](https://github.com/oakb1ack/caladan/issues/254))
 - Estimate the full angular-frequency curvature tensor of an isolated band at Γ with `band_curvature`. ([#253](https://github.com/oakb1ack/caladan/issues/253))
 - Measure polarization-axis winding around the center of a finite beam with `python examples/polarization_winding.py`. ([#256](https://github.com/oakb1ack/caladan/issues/256))
 - Trace a symmetry-protected bound state in the Fan slab and compare its radiation with Legume. ([#333](https://github.com/oakb1ack/caladan/issues/333))
