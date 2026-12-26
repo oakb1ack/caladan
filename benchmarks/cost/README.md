@@ -16,7 +16,7 @@ python -m benchmarks.cost.run > cost.csv   # Linux only
 | | 48 sections | 50 | 133 | 15055 |
 
 - Refine the cutoff first. From 10 to 15 the loss still changes by 9%.
-- Use 32 sections for this cavity and check with 48.
+- Use 32 sections for this cavity. Check with 48.
 - Reuse the coupling matrix across cavity sizes.
 - Four modes at 32 sections take 1122 ms, because the solver also searches for repeated eigenvalues.
 
