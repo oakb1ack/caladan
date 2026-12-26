@@ -2,8 +2,9 @@
 
     OPENBLAS_NUM_THREADS=1 python -m benchmarks.own_frequency.run finite
     OPENBLAS_NUM_THREADS=1 python -m benchmarks.own_frequency.run thickness
+    OPENBLAS_NUM_THREADS=1 python -m benchmarks.own_frequency.run limit
 
-finite needs only Caladan and thickness also grcwa. Each writes its CSV beside this
+finite needs only Caladan. thickness and limit also need grcwa. Each writes its CSV beside this
 file. See README.md.
 """
 
@@ -12,6 +13,7 @@ import sys
 import time
 import warnings
 from concurrent.futures import ProcessPoolExecutor
+from itertools import product
 from pathlib import Path
 
 import numpy as np
@@ -24,6 +26,7 @@ from benchmarks.rcwa.band_edges import layers_of
 from benchmarks.rcwa.frequency import Model
 from benchmarks.rcwa.resonance import evanescent
 from benchmarks.records import write
+from caladan.coupling import _tm_modes
 from caladan.scattering import _bound
 from examples.double_lattice import device as double_lattice
 
@@ -31,13 +34,14 @@ HERE = Path(__file__).parent
 PERIOD = 295e-9
 FILMS = range(85, 176, 10)
 ORDERS = 101, 197
+INDICES, LIMIT_FILMS = (2.0, 2.5, 3.25), (95, 135, 175)
 
 
-def low_contrast(triangle, film):
+def low_contrast(triangle, film, index=3.0):
     """Return the stack of examples/design.py for lengths in nm."""
     host = cal.Material("GaAs", 3.524)
     clad = cal.Material("AlGaAs", 3.307)
-    hole = cal.EquilateralTriangle(triangle * 1e-9, cal.Material("inclusion", 3.0))
+    hole = cal.EquilateralTriangle(triangle * 1e-9, cal.Material("inclusion", index))
     return cal.Structure(
         cal.Lattice.square(PERIOD),
         [
@@ -243,8 +247,43 @@ def thickness(film):
     return rows
 
 
+def limit(point):
+    """Compare every band edge with RCWA against its distance to the TM modes."""
+    index, film = point
+    structure = low_contrast(195, film, index)
+    model = Model(structure)
+    unit = model.period / math.tau
+    group = model.reference.group_index
+    tm = _tm_modes(
+        structure, model.reference, model.films, model.coefficients, model.beta
+    )
+    values, vectors = np.linalg.eig(cal.solve_coupling(structure).total)
+    rows = []
+    for label, i in zip("ABCD", np.argsort(values.real), strict=True):
+        edge = model.k + values[i].real / group
+        ratio = min(((k - edge) * group / x for k, x in tm), key=abs, default=math.inf)
+        own, _ = model.own(vectors[:, i])
+        row = {"hole_index": index, "film_nm": film, "band": label}
+        row["tm_ratio"] = f"{ratio:.2f}"
+        row["caladan_q"] = f"{edge * group / (2 * abs(values[i].imag)):.5g}"
+        row["own_q"] = f"{own.real / (2 * abs(own.imag)):.5g}"
+        guess = own.real * unit
+        for orders in ORDERS:
+            pole, misfit = bright_pole(structure, vectors[:, i], guess, orders)
+            guess = pole.real
+            row[f"rcwa_{orders}_q"] = f"{pole.real / (2 * abs(pole.imag)):.5g}"
+            row[f"rcwa_{orders}_frequency"] = f"{pole.real:.6f}"
+        rows.append(row | {"misfit": f"{misfit:.0e}"})
+    return rows
+
+
 def main():
-    jobs = {"finite": (finite, DEVICES), "thickness": (thickness, FILMS)}
+    points = list(product(INDICES, LIMIT_FILMS))
+    jobs = {
+        "finite": (finite, DEVICES),
+        "thickness": (thickness, FILMS),
+        "limit": (limit, points),
+    }
     if len(sys.argv) != 2 or sys.argv[1] not in jobs:
         raise SystemExit(__doc__)
     function, points = jobs[sys.argv[1]]

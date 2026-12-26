@@ -134,7 +134,7 @@ Each [benchmark](benchmarks) keeps its script, recorded data and write-up togeth
 | [Liu 2012](benchmarks/liu_2012) | Transmission of the same slab in S4 | S4's closed form matches the paper's peaks. The paper's own settings miss the first. |
 | [Cerjan 2019](benchmarks/cerjan_2019) | Radiative Q of a slab between columns, in Meep only | The high-Q ridge and channel boundary match. The isolated state at (0, 0.2) does not appear. |
 
-Caladan is suited to low-contrast semiconductor PCSELs. Against RCWA for a typical laser, band-edge frequencies agree within 0.2%. The loss of strongly radiating modes is up to 30% too high for air holes, 9% at a hole index of 2 and 5% at 2.5 to 3. That of the most weakly radiating mode agrees within 7% from an index of 2. **Guided TM modes are left out,** which can matter when one lies close to the laser mode, so check a final design with a full-wave solver. See the [validity range](benchmarks/rcwa/README.md#validity-range).
+Caladan is suited to low-contrast semiconductor PCSELs. Against RCWA for a typical laser, band-edge frequencies agree within 0.2%. The loss of strongly radiating modes is up to 30% too high for air holes, 9% at a hole index of 2 and 5% at 2.5 to 3. That of the most weakly radiating mode agrees within 7% from an index of 2. **Guided TM modes are left out,** and one close to the laser mode can change its loss by more than two times. `solve_coupling` [warns](benchmarks/own_frequency/README.md#when-caladan-warns) then. Check a final design with a full-wave solver. See the [validity range](benchmarks/rcwa/README.md#validity-range).
 
 ## Citation
 
