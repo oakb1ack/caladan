@@ -37,5 +37,6 @@ Install [Caladan](../README.md#install) and run the commands from the repository
 
 These module commands use four processes. Set `OPENBLAS_NUM_THREADS=1` before running to limit contention. Allow several minutes depending on hardware.
 
+- `python -m examples.study.report` replays a [complete design study](study/README.md) from specifications to mask in a second. `python -m examples.study.run` computes it again and needs grcwa and gdstk.
 - `python -m examples.fabrication.tolerances` compares [fabrication spread](fabrication/README.md) for 32 and 64 devices.
 - `python -m examples.optimization.search` compares [constrained searches](optimization/README.md) with a grid and rechecks the best candidates.

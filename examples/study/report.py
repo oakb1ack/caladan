@@ -110,11 +110,19 @@ def errors(record):
     return result
 
 
-def passes(row, limits):
-    """Return whether a device passes, or None if its mode is uncertain."""
-    if broken({key: row[key] for key in METRICS}, limits):
+def passes(row, limits, margins=None):
+    """Return whether a device passes, or None if that is uncertain.
+
+    margins holds the error of each metric, which can move all devices together.
+    """
+    margins = margins or dict.fromkeys(METRICS, 0)
+    results = [
+        decide(row[key] - margins[key], row[key] + margins[key], limits[key])
+        for key in METRICS
+    ]
+    if "fail" in results or row["rank"] not in (0, "uncertain"):
         return False
-    return None if row["rank"] == "uncertain" else row["rank"] == 0
+    return None if "uncertain" in results or row["rank"] == "uncertain" else True
 
 
 def scored(record):
@@ -122,9 +130,9 @@ def scored(record):
     return [row for row in record["tolerance"] if row["purpose"] == "scoring"]
 
 
-def yields(rows, limits):
+def yields(rows, limits, margins=None):
     """Return the least and largest share of devices that pass."""
-    found = [passes(row, limits) for row in rows]
+    found = [passes(row, limits, margins) for row in rows]
     return found.count(True) / len(rows), 1 - found.count(False) / len(rows)
 
 
@@ -138,10 +146,11 @@ def decisions(record):
     pair = sorted((intended, exported))
     rows.append(("feature_nm", exported, *pair))
     devices = scored(record)
-    low, high = yields(devices, limits)
+    margins = {key: sum(parts) for key, (_, *parts) in errors(record).items()}
     # Why: The first half of a Sobol sample is itself a sample of the same devices.
-    half = yields(devices[: len(devices) // 2], limits)
-    rows.append(("yield", low, min(low, half[0]), max(high, half[1])))
+    halves = devices, devices[: len(devices) // 2]
+    low, high = zip(*(yields(rows, limits, margins) for rows in halves), strict=True)
+    rows.append(("yield", yields(devices, limits)[0], min(low), max(high)))
     return [(*row, decide(*row[2:], limits[row[0]])) for row in rows]
 
 
@@ -198,7 +207,9 @@ def plot(record, path):
         axis.axhline(limits["collected"][0], color="0.4", ls="--", lw=1)
         axis.set_xlabel(TEXT["margin_per_cm"])
         axis.grid(alpha=0.2)
-        axis.legend(frameon=False)
+    axes[0].legend(ncols=2, loc="upper left", fontsize="small")
+    axes[0].set_ylim(0, 0.27)
+    axes[1].legend(loc="upper left", fontsize="small")
     axes[0].set_ylabel("Share of lost power within 2° above")
     figure.savefig(path, dpi=180)
 
@@ -231,7 +242,7 @@ def main():
     print("selected:", ", ".join(f"{k} {v:g}" for k, v in record["selected"].items()))
     print(f"\n{'requirement':28}{'value':>10}{'least':>10}{'largest':>10}  decision")
     for name, value, low, high, decision in decisions(record):
-        print(f"{TEXT[name]:28}{value:10.4g}{low:10.4g}{high:10.4g}  {decision}")
+        print(f"{TEXT[name]:28}{value:10.6g}{low:10.6g}{high:10.6g}  {decision}")
     print(f"\n{'error from':28}{'numerics':>10}{'RCWA':>10}{'mask':>10}")
     for name, (_, *parts) in errors(record).items():
         print(f"{TEXT[name]:28}" + "".join(f"{part:10.2g}" for part in parts))

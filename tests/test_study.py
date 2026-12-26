@@ -44,6 +44,13 @@ class StudyTests(unittest.TestCase):
         self.assertAlmostEqual(low, 2 / 6)
         self.assertAlmostEqual(high, 3 / 6)
 
+    def test_a_common_error_makes_the_yield_uncertain(self):
+        margins = {"wavelength_nm": 0.1, "margin_per_cm": 2, "collected": 0}
+        devices = [row(margin=7.0), row(margin=5.0), row(margin=1.0)]
+        low, high = report.yields(devices, LIMITS, margins)
+        self.assertAlmostEqual(low, 1 / 3)
+        self.assertAlmostEqual(high, 2 / 3)
+
     def test_film_deviation_keeps_the_total_thickness(self):
         a, b = nominal(195, 135).layers, device(195, 139, 0, 175).layers
         shifts = [(y.thickness - x.thickness) * 1e9 for x, y in zip(a, b, strict=True)]
