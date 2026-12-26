@@ -109,6 +109,25 @@ The reference is RCWA for CC and ET, and Meep for the [Fan slab](../fan_2002). T
 - **Weak modes** change by at most 9%. For ET mode A with air holes, Q goes from 1840 to 1940. The finest RCWA run gives 2650 and its limit is 1810.
 - Doubling all cutoffs changes Q by 0.1% for CC and 3% for the slab at r/a = 0.1. The smallest hole, r/a = 0.05, needs the larger ones.
 
+### When it matters
+
+Caladan keeps the Bragg frequency ([#364](https://github.com/oakb1ack/caladan/issues/364)). The detuning, `mode.omega / reference.omega - 1` for a periodic mode at Γ, tells how far a mode is from it. For the bright modes:
+
+| Device | Hole | Detuning | Excess loss |
+|---|---|---:|---:|
+| Liang 2011 | index 3 | 0.2 to 0.3% | below 1% |
+| Liang 2011 | index 2.5 | 0.5% | 1 to 2% |
+| Liang 2011 | index 2 | 0.6 to 0.7% | 5 to 6% |
+| Liang 2011 | air | 0.9 to 1.1% | 21 to 37% |
+| Fan slab | air, r/a = 0.05 | 0.8% | none, 1% too low |
+| Fan slab | air, r/a = 0.1 | 2.5% | below 1% |
+| Fan slab | air, r/a = 0.15 | 4.4% | 10% |
+| Fan slab | air, r/a = 0.2 | 6.1% | 28% |
+
+- The excess is that over the same model at the frequency of the mode, so other errors do not count.
+- **There is no common limit.** The slab tolerates about five times the detuning of the Liang stack. Compare only with a similar guide.
+- **This is the loss of a mode without gain.** In [six finite cavities](../own_frequency), the threshold loss changes by at most 1.4%. No independent solver has checked those.
+
 ## Group index
 
 Caladan converts detuning into frequency with the group index n_g. [contrast.csv](contrast.csv) tests this on the bright pair of the Liang 2011 stack and the [Fan slab](../fan_2002), as the index of square holes approaches that of the host.
