@@ -22,6 +22,7 @@ Install [Caladan](../README.md#install) and run the commands from the repository
 | `python examples/track_modes.py` | Follow physical modes through a change in loss ranking. |
 | `python examples/cell_field.py modes.png` | See the field inside one period. Omit the filename for text only. |
 | `python examples/far_field.py beams.png` | Compare circular and triangular holes. Omit the filename for text only. |
+| `python examples/group_velocity.py` | Refine the signed group velocity of band A along +x near Γ. |
 | `python examples/refraction.py` | Compare collection with and without angle-dependent refraction. |
 
 ## Estimate threshold and output
