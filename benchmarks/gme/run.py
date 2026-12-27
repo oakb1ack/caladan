@@ -1,4 +1,15 @@
-"""Compare a Fan slab with Legume using the four resonant Fourier harmonics."""
+"""Compare a Fan slab with Legume using the four resonant Fourier harmonics.
+
+Wavevectors are in 2π/a. Frequencies and power decay rates are in 2πc/a, and their ratio
+is the radiative Q. Legume reports the imaginary frequency, which is half the power decay.
+Caladan uses the fundamental TE guide and repeated scattering at cutoff 15. Legume uses
+the sector of the symmetric slab with an even in-plane electric field.
+
+Match modes by the field at the midplane. Project Legume's Ey at (±1, 0) and Ex at (0, ±1)
+in Rx, Sx, Ry, Sy order and maximize the summed squared overlap. The bright pair at Γ is
+degenerate, so compare its mean and the largest angle between the two subspaces. Labels
+follow Caladan's order in frequency, which Legume reverses along the diagonal.
+"""
 
 import csv
 import math
@@ -16,14 +27,19 @@ POINTS = [(0, 0), (0.003, 0), (0.006, 0), (0.003, 0.003), (0.006, 0.006)]
 BASIS = [0, 3, 4, 7, 8, 11, 12]
 
 
-def our_modes():
+def slab_model(cutoff, satellite=False):
     air = cal.Material("air", 1)
-    slab = cal.Layer(
-        cal.Material("host", math.sqrt(12)), 0.5 * A, pattern=cal.Circle(0.1 * A, air)
-    )
+    holes = [cal.Circle(0.1 * A, air)]
+    if satellite:
+        holes.append(cal.Circle(0.03 * A, air, (0.24 * A, 0.13 * A)))
+    slab = cal.Layer(cal.Material("host", math.sqrt(12)), 0.5 * A, pattern=holes)
     stack = cal.Structure(cal.Lattice.square(A), [slab], lower=air, upper=air)
     ref = cal.solve_bragg(stack, mode=0)
-    terms = cal.solve_coupling(stack, cutoff=15, mode=0)
+    return cal.solve_coupling(stack, cutoff=cutoff, mode=0), ref
+
+
+def our_modes():
+    terms, ref = slab_model(15)
     for point in POINTS:
         modes = cal.solve_periodic(terms, ref, math.tau / A * np.array(point))
         vectors = np.column_stack([m.amplitudes for m in modes])
@@ -31,7 +47,7 @@ def our_modes():
         yield vectors, f, f / [radiative_q(m, ref, terms) for m in modes]
 
 
-def legume_modes(cutoff, count):
+def expansion(cutoff, count, points):
     import legume
 
     crystal = legume.PhotCryst(legume.Lattice("square"))
@@ -39,11 +55,15 @@ def legume_modes(cutoff, count):
     crystal.add_shape(legume.Circle(eps=1, r=0.1))
     gme = legume.GuidedModeExp(crystal, gmax=cutoff)
     gme.run(
-        kpoints=math.tau * np.array(POINTS).T,
+        kpoints=math.tau * np.array(points).T,
         gmode_inds=BASIS[:count],
         numeig=7,
         verbose=False,
     )
+    return gme
+
+
+def legume_modes(gme):
     indices = []
     for order in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
         (i,) = np.flatnonzero(
@@ -95,7 +115,7 @@ def main():
         (9.1, 5),
     ]:
         for point, left, right in zip(
-            POINTS, ours, legume_modes(cutoff, count), strict=True
+            POINTS, ours, legume_modes(expansion(cutoff, count, POINTS)), strict=True
         ):
             for i, j, score in match(left, right, point == (0, 0)):
                 name = "".join("ABCD"[n] for n in i)

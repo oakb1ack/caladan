@@ -10,7 +10,7 @@ python -m benchmarks.own_frequency.run thickness   # seven minutes, needs grcwa
 
 ## Bragg frequency
 
-At threshold, solving at the frequency of the lasing mode changes the loss by at most 1.4%, the margin by at most 8% and the wavelength by at most 0.13 nm ([finite.csv](finite.csv)). It takes two to three times as long. The solver therefore keeps the Bragg frequency.
+At threshold, solving each mode at its own frequency changes the loss by at most 1.4%, the margin by at most 8% and the wavelength by at most 0.13 nm ([finite.csv](finite.csv)). It takes six to ten times as long. The solver therefore keeps the Bragg frequency.
 
 - The effect on the radiative Q of a mode without gain is larger. See [excess loss of bright modes](../rcwa/README.md#excess-loss-of-bright-modes).
 - No full-wave solver has checked these cavities.

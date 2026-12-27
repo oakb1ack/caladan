@@ -1,4 +1,9 @@
-"""Continue the weak triangular-hole poles from the recorded band edges."""
+"""Continue the weak triangular-hole poles from the recorded band edges.
+
+Each step adds orders and fits seven samples across the resonance twice, with a wide and a
+narrow window. The windows change Q by less than 0.02%, less than the last change in orders.
+That does not measure the error from the missing orders. The film stays at 600 × 600 pixels.
+"""
 
 import csv
 import sys

@@ -1,6 +1,10 @@
 """Loss of a PCSEL against the distance to its surface, with RCWA and Caladan.
 
 Write to stdout. Without grcwa, only the Caladan rows are written.
+
+The stack is that of Liang 2012 with circular holes. The mode is the bright pair at Γ. Rows
+with the setting uniform leave out reflections and repeated scattering. From 49 to 101
+orders, the RCWA Q changes by at most 1.5%.
 """
 
 import importlib.util

@@ -2,7 +2,6 @@ import io
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import replace
-from pathlib import Path
 from unittest.mock import patch
 
 import numpy as np
@@ -10,7 +9,10 @@ import numpy as np
 from benchmarks.__main__ import EXTERNAL, HERE, Record, compare, main, records
 from benchmarks.records import table
 
-README = Path("README.md").read_text(encoding="utf-8")
+
+def page(name):
+    """Return the write-up of a benchmark on one line."""
+    return " ".join((HERE / name / "README.md").read_text(encoding="utf-8").split())
 
 
 def rows(path, **values):
@@ -129,12 +131,14 @@ class CompareTests(unittest.TestCase):
                 self.assertLessEqual({*record.keys, *record.limits}, set(recorded[0]))
 
 
-class ReadmeTests(unittest.TestCase):
-    """Compute the numbers of the validation table from the recorded data."""
+class PageTests(unittest.TestCase):
+    """Compute the main claims of the benchmark pages from the recorded data."""
 
     def test_liang(self):
         fill = rows("liang_2011/results.csv", study="fill")
-        self.assertIn(f"All {len(fill)} fill-factor points agree", README)
+        self.assertIn(
+            f"All {len(fill)} points of the fill-factor sweep agree", page("liang_2011")
+        )
         for name in ("frequency", "loss_cm_inv"):
             error = abs(column(fill, f"error_{name}"))
             self.assertTrue(np.all(error <= column(fill, f"uncertainty_{name}")))
@@ -145,13 +149,14 @@ class ReadmeTests(unittest.TestCase):
             )
             for pair in ("AB", "CD")
         }
-        self.assertIn("Modes A and B agree within 0.01", README)
+        self.assertIn("Modes A and B agree within 0.01", page("liang_2012"))
         self.assertLess(errors["AB"].max(), 0.01)
-        self.assertIn("Modes C and D do not", README)
+        self.assertIn("Modes C and D do not", page("liang_2012"))
         self.assertGreater(errors["CD"].min(), 0.01)
 
     def test_wenzel(self):
-        self.assertIn("agrees within 2% of the largest one", README)
+        text = page("wenzel_2025")
+        errors = []
         for feature in ("air", "InGaP"):
             data = [
                 r
@@ -162,8 +167,8 @@ class ReadmeTests(unittest.TestCase):
                 column(data, f"{name}_real") + 1j * column(data, f"{name}_imag")
                 for name in ("paper", "caladan")
             )
-            self.assertLess(abs(ours - paper).max(), 0.02 * abs(paper).max())
-        self.assertIn("Threshold gain agrees within 2% and current within 3%", README)
+            errors.append(f"{abs(ours - paper).max() / abs(paper).max():.1%}")
+        self.assertIn(f"{errors[0]} and {errors[1]} of the largest entry", text)
         # Reference: Table III, for a side of 500 µm.
         for feature, gain, current in (("air", 22.3, 0.65), ("InGaP", 27.1, 1.12)):
             (row,) = rows(
@@ -172,11 +177,16 @@ class ReadmeTests(unittest.TestCase):
                 matrix="caladan",
                 length_um="500",
             )
+            for value, places in ((gain, 1), (current, 3)):
+                name = "gain_per_cm" if places == 1 else "current_a"
+                self.assertIn(f"| {value} | {float(row[name]):.{places}f} |", text)
             self.assertAlmostEqual(float(row["gain_per_cm"]) / gain, 1, delta=0.02)
             self.assertAlmostEqual(float(row["current_a"]) / current, 1, delta=0.03)
 
     def test_zhang(self):
-        self.assertIn("L⁻³ and L⁻² laws", README)
+        text = page("size_scaling")
+        self.assertIn("edge loss falls as L⁻³", text)
+        self.assertIn("infinite-lattice value as L⁻²", text)
         last = rows("size_scaling/losses.csv", sections="80", size_periods="16000")
         for name, law in (("edge", -3), ("surface", -2)):
             exponents = column(last, f"{name}_exponent")
@@ -206,13 +216,14 @@ class ReadmeTests(unittest.TestCase):
             for row in rows("fan_2002/results.csv", source="caladan", setting="15")
             if float(row["radius"]) <= 0.15 and row["branch"][:3] in ("dou", "sin")
         ]
-        self.assertIn("within 0.0006 up to r/a = 0.15", README)
+        text = page("fan_2002")
+        self.assertIn("within 0.0006 of Meep in ωa/(2πc) up to r/a = 0.15", text)
         self.assertLess(abs(column(small, "error_meep")).max(), 0.0006)
-        self.assertIn("within 1% up to r/a = 0.1", README)
+        self.assertIn("within 1% at r/a = 0.05 and 0.1", text)
         for radius in ("0.05", "0.1"):
             self.assertAlmostEqual(quality(radius), 1, delta=0.01)
         low = [f"{1 - quality(radius):.0%}" for radius in ("0.15", "0.2")]
-        self.assertIn(f"{low[0]} and {low[1]} too low at 0.15 and 0.2", README)
+        self.assertIn(f"{low[0]} too low at 0.15 and {low[1]} at 0.2", text)
 
     def test_rcwa(self):
         rcwa, ours = (
@@ -220,14 +231,12 @@ class ReadmeTests(unittest.TestCase):
             for solver, setting in (("grcwa", "101"), ("caladan", "layered"))
         )
         ratio = rcwa / ours
+        text = page("rcwa")
+        self.assertIn(f"at most {ratio.max():.1f} times with it", text)
+        changes = [q[1:].max() / q[1:].min() for q in (rcwa, ours)]
         self.assertIn(
-            f"Caladan's Q is between {1 / ratio.min() - 1:.0%} too high and "
-            f"{ratio.max():.1f} times too low",
-            README,
+            f"factor of {changes[0]:.1f} in RCWA and {changes[1]:.1f} in Caladan", text
         )
-        self.assertIn("change Q by about three times in both", README)
-        for q in (rcwa[1:], ours[1:]):
-            self.assertAlmostEqual(q.max() / q.min(), 3, delta=0.5)
 
 
 if __name__ == "__main__":

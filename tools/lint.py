@@ -21,6 +21,16 @@ LOSS = re.compile(
     r"(?:(?:/ ?|1/)c?m\b|c?m(?:⁻¹|\^[-−]1|\^\{[-−]1\})(?!\w))"
 )
 KINDS = ("Changed", "Added", "Fixed", "Deprecated", "Removed", "Security")
+PAGE_LIMIT = 400
+PAGE_LIMITS = {
+    "README.md": 500,
+    "CONTRIBUTING.md": 500,
+    "AGENTS.md": 500,
+    # Why: It covers several comparisons that share one stack.
+    "benchmarks/rcwa/README.md": 900,
+    # Why: It grows with each release.
+    "CHANGELOG.md": None,
+}
 
 
 def comments(path):
@@ -253,6 +263,20 @@ def changelog_errors(path):
             yield where + "resolve this merge conflict"
 
 
+def page_errors(name, text):
+    """Yield Markdown pages that are too long or split the page of a benchmark."""
+    limit = PAGE_LIMITS.get(name, PAGE_LIMIT)
+    # Why: Many paragraphs are one line, so lines would not measure the length.
+    words = len(text.split())
+    if limit is not None and words > limit:
+        yield (
+            f"{name}: cut {words} words to {limit}. Put function details in docstrings, "
+            "data in CSV files and history in the pull request"
+        )
+    if re.fullmatch(r"benchmarks/.+/(?!README\.md$)[^/]+\.md", name):
+        yield f"{name}: move this into the README.md beside it"
+
+
 def project_errors():
     declared = dependencies(ROOT / "pyproject.toml")
     listed = subprocess.run(
@@ -273,6 +297,7 @@ def project_errors():
             )
         elif path.suffix == ".md":
             yield from broken_links(path)
+            yield from page_errors(name, path.read_text(encoding="utf-8"))
     yield from changelog_errors(ROOT / "CHANGELOG.md")
 
 
