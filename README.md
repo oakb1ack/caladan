@@ -63,6 +63,8 @@ Caladan is suited to low-contrast semiconductor PCSELs. For a typical laser, ban
 
 **The model leaves out guided TM modes.** One close to the laser mode can change its loss by more than two times. `solve_coupling` [warns](benchmarks/own_frequency/README.md#when-caladan-warns) then. Check a final design with a full-wave solver.
 
+**The margin to the next mode can be too large.** In crystals 20 and 30 periods wide, it is 1.6 to 8 times the margin in [Meep](benchmarks/finite_3d/README.md#results). The error in larger cavities is not known.
+
 The [benchmarks](benchmarks/README.md) compare Caladan with published results, RCWA and Meep, and record where they disagree.
 
 ## Citation
