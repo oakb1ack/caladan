@@ -1,4 +1,10 @@
-"""Separate changes in the lasing waves from changes in their radiation."""
+"""Separate changes in the lasing waves from changes in their radiation.
+
+Compute Q with one scattering, then with the four waves of repeated scattering but the
+radiation of one, then with repeated scattering in both. The middle value is a diagnostic,
+not a model. The two default extrapolations use different cutoffs, so compare the rows with
+equal cutoffs first.
+"""
 
 import csv
 import sys

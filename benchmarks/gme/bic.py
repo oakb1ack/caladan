@@ -1,4 +1,14 @@
-"""Trace the Γ-point bound state of the Fan slab and test its protection."""
+"""Trace the Γ-point bound state of the Fan slab and test its protection.
+
+Write contours.csv and bic.csv beside this script. For q = ka/(2π) and f = ωa/(2πc), every
+sample satisfies |q| < f < 1 - |q|. This leaves out guided states and keeps only the zeroth
+order open. The outgoing field is terms.waves @ v for the tracked amplitudes v. Only the
+detunings vary with q, so it holds near Γ.
+
+Legume gives the outgoing TE and TM amplitudes. If |TM/TE| < 1, the polarization axis stays
+within 45° of the tangent of the circle and winds once with it. bic.csv leaves out modes
+with a squared overlap below 0.9.
+"""
 
 import csv
 import math
