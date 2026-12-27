@@ -4,6 +4,7 @@ from dataclasses import replace
 
 import numpy as np
 from scipy.constants import e
+from scipy.integrate import quad
 
 import caladan as cal
 from benchmarks.wenzel_2025 import run
@@ -22,6 +23,8 @@ class DiffusionTests(unittest.TestCase):
     def assert_conserved(self, result):
         lost = result.recombined + result.stimulated + result.escaped
         self.assertAlmostEqual(lost / result.injected, 1, delta=1e-8)
+        parts = result.defect + result.radiative + result.auger
+        self.assertAlmostEqual(parts / result.recombined, 1, delta=1e-12)
 
     def test_step_current_with_linear_recombination(self):
         length, density = 40 * SPREAD, 1e7
@@ -72,6 +75,51 @@ class DiffusionTests(unittest.TestCase):
         current = e * THICKNESS * WENZEL_2025.recombination(density)
         result = solve(np.tile(current, (5, 7)), 1e-4)
         np.testing.assert_allclose(result.density, 3e24, rtol=1e-9)
+
+    def test_parts_of_uniform_recombination(self):
+        n, sides = 3e24, (2e-4, 1e-4)
+        medium = WENZEL_2025
+        volume = 2e-8 * THICKNESS
+        rates = (n / medium.lifetime, medium.radiative * n**2, medium.auger * n**3)
+        for flux in (0, 1e26):
+            loss = sum(rates) + flux * float(medium.gain(n))
+            current = np.full((5, 7), e * THICKNESS * loss)
+            result = solve(current, sides, flux=flux)
+            parts = (result.defect, result.radiative, result.auger)
+            with self.subTest(flux=flux):
+                np.testing.assert_allclose(parts, volume * np.array(rates), rtol=1e-8)
+                self.assertEqual(result.stimulated > 0, flux > 0)
+                self.assert_conserved(result)
+
+    def test_parts_of_nonuniform_recombination(self):
+        # Why: These terms are too weak to change the density, whose solution between
+        # Why: absorbing sides is then known.
+        medium = replace(WENZEL_2025, radiative=1e-26, auger=1e-50)
+        length, density = 6 * SPREAD, 1e7
+        plateau = density * medium.lifetime / (e * THICKNESS)
+        factors = (1 / medium.lifetime, medium.radiative, medium.auger)
+
+        def profile(x, power):
+            return (plateau * (1 - math.cosh(x) / math.cosh(3))) ** power
+
+        expected = [
+            factor * SPREAD * THICKNESS * quad(profile, -3, 3, args=(power,))[0]
+            for power, factor in enumerate(factors, 1)
+        ]
+        errors = []
+        for cells in (100, 200, 400):
+            result = solve(
+                np.full((1, cells), density),
+                (length, 1.0),
+                medium,
+                edge_velocity=math.inf,
+            )
+            self.assert_conserved(result)
+            parts = np.array([result.defect, result.radiative, result.auger])
+            errors.append(abs(parts / expected - 1))
+        self.assertLess(errors[2].max(), 2e-5)
+        for coarse, fine in zip(errors, errors[1:], strict=False):
+            np.testing.assert_allclose(coarse / fine, 4, atol=0.1)
 
     def test_converges_far_from_the_starting_guess(self):
         threshold = 0.65 / (500e-6) ** 2
