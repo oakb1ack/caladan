@@ -147,6 +147,31 @@ class SensitivityTests(unittest.TestCase):
         dark = cal.solve_sensitivities(ellipse, 1, modes[:2], step=1e-3, cutoff=2)
         self.assertEqual(len(dark), 2)
 
+    def test_small_steps_keep_a_pair_together(self):
+        # Why: A loose solution of the scattering problem splits the pair.
+        core, clad = cal.Material("core", 3.52), cal.Material("cladding", 3.0)
+
+        def build(radius):
+            hole = cal.Circle(radius, cal.Material("air", 1))
+            return cal.Structure(
+                cal.Lattice.square(295e-9),
+                [cal.Layer(core, 80e-9), cal.Layer(core, 200e-9, pattern=hole)],
+                lower=clad,
+                upper=clad,
+            )
+
+        x = 0.33 * 295e-9
+        modes = cal.solve_periodic(
+            cal.solve_coupling(build(x)), cal.solve_bragg(build(x))
+        )
+        pair = [mode for mode in modes if mode.power_loss > 1]
+        small, large = (
+            cal.solve_sensitivities(build, x, pair, step=step * x)
+            for step in (1e-5, 1e-3)
+        )
+        for a, b in zip(small, large, strict=True):
+            self.assertAlmostEqual(a.power_loss / b.power_loss, 1, delta=1e-4)
+
     def test_zero_contrast(self):
         build, _ = device("CC", "index")
         host = next(x.material.n.real for x in build(1).layers if x.pattern)

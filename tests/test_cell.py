@@ -62,7 +62,9 @@ class CellFieldTests(unittest.TestCase):
                 for value, expected in zip(
                     result.radiative, [*emitted, 0], strict=True
                 ):
-                    self.assertLess(abs(value - expected).max(), 1e-8)
+                    # Why: solve_coupling stops at a relative residual of 1e-9.
+                    limit = 5e-9 * np.linalg.norm(waves)
+                    self.assertLess(abs(value - expected).max(), limit)
 
     def test_radiation_travels_away_and_the_rest_decays(self):
         near, far = self.field(TOP + 1e-6), self.field(TOP + 1.1e-6)

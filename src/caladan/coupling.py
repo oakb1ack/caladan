@@ -20,6 +20,10 @@ from .stack import _Stack
 # Why: benchmarks/own_frequency/README.md.
 _TM_LIMIT = 6
 
+# Why: Losses then change by less than a millionth, while the cutoff leaves up to 8%. See
+# Why: benchmarks/cost/README.md. Differences of two results need a smaller value.
+_TOLERANCE = 1e-9
+
 
 @dataclass(frozen=True, slots=True, eq=False)
 class Coupling:
@@ -199,7 +203,34 @@ def solve_coupling(
     model has one scattering only.
 
     mode selects a guided mode as in solve_bragg. Pass the same value to both.
+
+    Repeated scattering is solved to a relative residual of 1e-9. Use
+    solve_sensitivities for derivatives, because it solves more tightly than this.
     """
+    return _couple(
+        structure,
+        _TOLERANCE,
+        5,
+        order=order,
+        cutoff=cutoff,
+        mode=mode,
+        reflections=reflections,
+        repeated=repeated,
+    )
+
+
+def _couple(
+    structure,
+    tolerance,
+    stacklevel,
+    *,
+    order=16,
+    cutoff=None,
+    mode=None,
+    reflections=True,
+    repeated=None,
+) -> Coupling:
+    """Solve as solve_coupling, to a relative residual for repeated scattering."""
     if repeated is None:
         repeated = reflections
     elif repeated and not reflections:
@@ -208,12 +239,28 @@ def solve_coupling(
     if cutoff is None:
         cutoff = 10 if repeated else 20
     return _solve_coupling(
-        structure, order, cutoff, extrapolate, mode, reflections, repeated, stacklevel=4
+        structure,
+        order,
+        cutoff,
+        extrapolate,
+        mode,
+        reflections,
+        repeated,
+        stacklevel,
+        tolerance,
     )
 
 
 def _solve_coupling(
-    structure, order, cutoff, extrapolate, mode, reflections, repeated, stacklevel
+    structure,
+    order,
+    cutoff,
+    extrapolate,
+    mode,
+    reflections,
+    repeated,
+    stacklevel,
+    tolerance=_TOLERANCE,
 ) -> Coupling:
     """Solve as solve_coupling, with or without extrapolation from any cutoff."""
     order = _integer(order, "quadrature order", 1)
@@ -323,7 +370,7 @@ def _solve_coupling(
     if extrapolate:
         cutoffs += [n for n in (cutoff // 2, cutoff // 4) if n]
     weights = _weights(cutoffs)
-    results = [scattering.solve(coefficients, n) for n in cutoffs]
+    results = [scattering.solve(coefficients, n, tolerance) for n in cutoffs]
     matrix, *radiated = (
         sum(w * part for w, part in zip(weights, parts, strict=True))
         for parts in zip(*results, strict=True)

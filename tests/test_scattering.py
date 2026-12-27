@@ -49,15 +49,16 @@ class RepeatedScatteringTests(unittest.TestCase):
             for cutoff in (4, None):
                 terms = cal.solve_coupling(guide, cutoff=cutoff)
                 matrix = terms.total
+                # Why: solve_coupling stops at a relative residual of 1e-9.
                 size = np.linalg.norm(matrix, 2)
                 with self.subTest(index=index, cutoff=cutoff):
                     lost = 1j * (matrix - matrix.conj().T)
                     np.testing.assert_allclose(
-                        lost, terms.upward + terms.downward, atol=1e-10 * size
+                        lost, terms.upward + terms.downward, atol=5e-9 * size
                     )
-                    self.assertGreater(np.linalg.eigvalsh(lost)[0], -1e-10 * size)
+                    self.assertGreater(np.linalg.eigvalsh(lost)[0], -5e-9 * size)
                     np.testing.assert_allclose(
-                        matrix.T[REVERSED], matrix, atol=1e-10 * size
+                        matrix.T[REVERSED], matrix, atol=5e-9 * size
                     )
 
     def test_symmetry_keeps_modes_dark(self):
@@ -113,16 +114,16 @@ class RepeatedScatteringTests(unittest.TestCase):
     def test_solver_reports_failure(self):
         shift = np.roll(np.eye(12), 1, axis=0)
         right = np.eye(12, 1, dtype=complex)
-        found = _solve(lambda x: shift @ x, right)
+        found = _solve(lambda x: shift @ x, right, 1e-12)
         np.testing.assert_allclose(shift @ found, right, atol=1e-12)
         with self.assertRaisesRegex(RuntimeError, "converge"):
-            _solve(lambda x: shift @ x, right, limit=5)
+            _solve(lambda x: shift @ x, right, 1e-12, limit=5)
 
     def test_solver_takes_many_steps(self):
         # Why: This needs one step per row, more than the first basis array holds.
         shift = np.roll(np.eye(110), 1, axis=0)
         right = np.eye(110, 1, dtype=complex)
-        found = _solve(lambda x: shift @ x, right)
+        found = _solve(lambda x: shift @ x, right, 1e-12)
         np.testing.assert_allclose(shift @ found, right, atol=1e-12)
 
 
