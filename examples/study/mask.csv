@@ -1,0 +1,4 @@
+unit_nm,feature_nm,wavelength_nm,margin_per_cm,collected,power_loss_per_cm,surface_loss_per_cm,rival_surface_loss_per_cm,grid_error_per_cm,same_mode
+0,100,1001.21,6.84652,0.138351,53.7246,20.8773,26.2414,0.217804,True
+1,100,1001.2,6.92255,0.138555,53.7976,20.9359,26.3554,0.217758,True
+0.1,100,1001.21,6.86177,0.138391,53.7392,20.889,26.2642,0.217795,True

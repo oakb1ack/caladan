@@ -1,0 +1,114 @@
+{
+  "inputs": {
+    "limits": {
+      "wavelength_nm": [
+        998,
+        1002
+      ],
+      "margin_per_cm": [
+        4,
+        null
+      ],
+      "collected": [
+        0.1,
+        null
+      ],
+      "feature_nm": [
+        100,
+        null
+      ],
+      "yield": [
+        0.9,
+        null
+      ]
+    },
+    "cone_half_angle_deg": 2,
+    "period_nm": 295,
+    "baseline": {
+      "triangle_nm": 180,
+      "film_nm": 118,
+      "cavity_um": 150
+    },
+    "sweep": {
+      "triangle_nm": [
+        165,
+        175,
+        185,
+        195
+      ],
+      "film_nm": [
+        90,
+        105,
+        120,
+        135,
+        150
+      ],
+      "cavity_um": [
+        100,
+        125,
+        150,
+        175,
+        200
+      ]
+    },
+    "finalists": 3,
+    "tolerances_nm": {
+      "triangle": 3,
+      "film": 4,
+      "active": 2
+    },
+    "devices": 64,
+    "selection_seed": 331,
+    "scoring_seed": 332,
+    "mask_unit_nm": 0.1,
+    "rcwa": {
+      "orders": [
+        49,
+        101,
+        197,
+        293
+      ],
+      "pixels": 600
+    }
+  },
+  "selected": {
+    "triangle_nm": 195,
+    "film_nm": 135,
+    "cavity_um": 125
+  },
+  "path_from_baseline": {
+    "rank": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "ambiguous": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+    ]
+  },
+  "environment": {
+    "revision": "5fee8f17ecf262b1cf8b4e14abac4e47ee22a461",
+    "python": "3.14.4",
+    "machine": "x86_64",
+    "blas": {
+      "name": "scipy-openblas",
+      "version": "0.3.34.237.2",
+      "openblas configuration": "OpenBLAS 0.3.34.237.2  USE64BITINT DYNAMIC_ARCH NO_AFFINITY Haswell MAX_THREADS=64"
+    },
+    "caladan": "0.1.0",
+    "numpy": "2.5.5",
+    "scipy": "1.18.1",
+    "grcwa": "0.1.2",
+    "gdstk": "1.0.3"
+  }
+}

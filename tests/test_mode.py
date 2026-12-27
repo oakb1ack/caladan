@@ -328,6 +328,7 @@ class LaserModeTests(unittest.TestCase):
         self.assertLess(reference.active_overlap, 1e-5)
         with warnings.catch_warnings():
             warnings.simplefilter("error")
+            warnings.filterwarnings("ignore", "a guided TM mode", UserWarning)
             contact, laser = (cal.solve_coupling(guide, mode=m) for m in (0, 1))
         self.assertLess(
             np.linalg.norm(contact.direct), 1e-3 * np.linalg.norm(laser.direct)

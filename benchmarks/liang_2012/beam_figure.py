@@ -2,6 +2,9 @@
 
 Write a comparison to stdout. The figure has two angle scales: its own bar and the
 distance between its side lobes, which diffraction fixes at wavelength / length.
+
+beam_digitized.csv holds the cuts. Intensities are uncertain by 0.02, or 0.07 on the axis
+of the ET beam, and positions by 0.05°. Refraction at the surfaces is left out.
 """
 
 import csv

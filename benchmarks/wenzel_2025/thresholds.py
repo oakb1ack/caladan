@@ -1,4 +1,7 @@
-"""Compare threshold gain, current and efficiency with Wenzel et al. (2025)."""
+"""Compare threshold gain, current and efficiency with Wenzel et al. (2025).
+
+figure7.csv holds the curves of Fig. 7, read from the vector graphics of the paper.
+"""
 
 import math
 import warnings

@@ -71,8 +71,10 @@ def coupling_coefficients(coupling: Coupling) -> CouplingCoefficients:
 
     With M the total matrix without absorption, s = (1, -1, -1, 1) and
     C = s_i s_j M*_ij, the Hermitian part of C holds κ11, κ1D, κ2D₊ and κ2D₋ in its
-    first row, and its anti-Hermitian part holds iμ and iμ exp(iθpc). The origin is
-    that of the cell, from which the holes measure their center.
+    first row, and its anti-Hermitian part holds iμ and iμ exp(iθpc). Fields vary as
+    exp(+iωt), as in Inoue et al. (https://doi.org/10.1038/s41467-022-30910-7), which
+    is the opposite of the other functions. The origin is that of the cell, from
+    which the holes measure their center.
 
     Raise ValueError if these numbers do not give the matrix back within 1e-6. The
     papers assume holes that are symmetric about the line y = x and light that

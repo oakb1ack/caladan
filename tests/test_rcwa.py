@@ -2,6 +2,7 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+from scipy.constants import c
 
 import caladan as cal
 from benchmarks.rcwa import band_edges, bands, contrast, surface
@@ -219,6 +220,36 @@ class FrequencyTests(unittest.TestCase):
                 *case, model="bragg"
             )
             self.assertAlmostEqual(ratio, 1, delta=0.015)
+
+    def test_documented_excess_against_detuning(self):
+        # Why: These are the ranges, in percent, of the table in frequency.py.
+        ranges = {
+            ("ET", 3.0): ((0.2, 0.35), (-1, 1)),
+            ("ET", 2.5): ((0.4, 0.55), (1, 2)),
+            ("ET", 2.0): ((0.6, 0.75), (5, 6.5)),
+            ("ET", 1.0): ((0.85, 1.15), (21, 37.5)),
+            ("slab", 0.05): ((0.75, 0.85), (-1.5, -1)),
+            ("slab", 0.1): ((2.5, 2.6), (-1, 1)),
+            ("slab", 0.15): ((4.3, 4.45), (9, 10.5)),
+            ("slab", 0.2): ((6, 6.15), (27, 28.5)),
+        }
+        for (name, value), (detunings, excesses) in ranges.items():
+            structure = study.device(name, value)
+            reference = cal.solve_bragg(structure, mode=0)
+            period = np.hypot(*structure.lattice.a1)
+            bragg = reference.omega * period / (2 * np.pi * c)
+            cutoff = "20" if name == "slab" else "10"
+            for mode in "C" if name == "slab" else "CD":
+                with self.subTest(device=name, parameter=value, mode=mode):
+                    row = self.rows[name, value, mode, "bragg", cutoff]
+                    detuning = 100 * (float(row["frequency"]) / bragg - 1)
+                    fixed, own = (
+                        self.quality(name, value, mode, model=m, cutoff=cutoff)
+                        for m in ("bragg", "own")
+                    )
+                    self.assertTrue(detunings[0] < detuning < detunings[1])
+                    excess = 100 * (own / fixed - 1)
+                    self.assertTrue(excesses[0] < excess < excesses[1])
 
     def test_starting_point_is_the_solver(self):
         # Why: The study solves with its own code, so tie it to the public solver.

@@ -11,9 +11,14 @@ from scipy.constants import c
 from scipy.special import roots_legendre
 
 from .geometry import Material, Structure, _integer
-from .mode import _solve_bragg
+from .mode import _Guide, _normalize, _solve_bragg
 from .scattering import BASIC, _Scattering
 from .stack import _Stack
+
+# Why: Distance between a TM mode and a band edge, over their coupling. If each mode is
+# Why: solved at its own frequency, RCWA finds loss errors above 20% only below it. See
+# Why: benchmarks/own_frequency/README.md.
+_TM_LIMIT = 6
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -170,7 +175,8 @@ def solve_coupling(
     Light can scatter any number of times between all orders before it returns to
     the four guided waves or leaves. This decides the loss of modes that radiate
     weakly. repeated=False stops after one scattering, as in Liang's papers. Other
-    guided waves, such as TM modes, are left out in both cases.
+    guided waves, such as TM modes, are left out in both cases. Warn if a TM mode is
+    close enough to a band edge to change its loss.
 
     Light that starts in one film can end in another. A hole that changes with
     depth is a stack of films, each with its own pattern.
@@ -307,7 +313,9 @@ def _solve_coupling(
         downward,
         lower_waves,
     )
+    tm = _tm_modes(structure, ref, films, coefficients, beta)
     if not repeated or not cutoff or zero_contrast:
+        _check_tm(coupling.total, tm, ref, stacklevel)
         return coupling
 
     scattering = _scattering(structure, exterior, films, ref, order)
@@ -343,7 +351,7 @@ def _solve_coupling(
         _power(q, e) + extra
         for q, e, extra in zip(fluxes, radiated, surplus, strict=True)
     )
-    return replace(
+    result = replace(
         coupling,
         waves=np.asarray(radiated[0]),
         lower_waves=np.asarray(radiated[1]),
@@ -351,6 +359,63 @@ def _solve_coupling(
         downward=downward,
         repeated=matrix - direct - radiation - coupling.higher,
     )
+    _check_tm(result.total, tm, ref, stacklevel)
+    return result
+
+
+def _tm_modes(structure, ref, films, coefficients, beta):
+    """Return the Bragg wavenumber of each guided TM mode and its coupling.
+
+    The coupling, in inverse metres, joins the TE mode to the TM waves at right angles
+    to it. There the fields along the layers are parallel. Waves along one axis do not
+    couple directly.
+    """
+    try:
+        guide = _Guide.build(structure, lambda s: beta / math.sqrt(s), magnetic=True)
+        matches = guide.matches()
+    except ValueError:
+        return []
+    epsilon = np.array(structure._averages()).real
+    nodes, weights = roots_legendre(48)
+    found = []
+    for match in matches:
+        mode, shares = _normalize(match)
+        overlaps = []
+        for i in films:
+            bottom = sum(layer.thickness for layer in structure.layers[:i])
+            half = structure.layers[i].thickness / 2
+            z = bottom + half * (nodes + 1)
+            # Why: The electric field along the layers is H'/ε, up to a constant.
+            slope = np.polynomial.Legendre.fit(z, mode.field(z), 32).deriv()(z)
+            overlaps.append(half * weights @ (ref.mode.field(z) * slope))
+        overlaps = np.array(overlaps) / epsilon[[i + 1 for i in films]]
+        # Why: Equal guided power in both modes, with the share of ∫H² in each medium.
+        scale = match.k / (2 * beta * math.sqrt(sum(shares / epsilon)))
+        strength = max(abs(overlaps @ coefficients(1, n)) for n in (1, -1))
+        found.append((match.k, scale * strength))
+    return found
+
+
+def _check_tm(matrix, modes, ref, stacklevel):
+    """Warn if a guided TM mode is close enough to a band edge to mix with it."""
+    k = ref.omega / c
+    edges = sorted(np.linalg.eigvals(matrix).real)
+    near = [
+        label
+        for label, edge in zip("ABCD", edges, strict=True)
+        if any(
+            abs((wavenumber - k) * ref.group_index - edge) < _TM_LIMIT * strength
+            for wavenumber, strength in modes
+        )
+    ]
+    if near:
+        # Why: Without numbers, the message repeats in a sweep and Python shows it once.
+        warnings.warn(
+            f"a guided TM mode lies close enough to mix with band {', '.join(near)}. "
+            "TM modes are left out, so the loss may be wrong. Check it with a full-wave "
+            "solver, or move the TM mode away with another layer thickness",
+            stacklevel=stacklevel,
+        )
 
 
 def _scattering(structure, exterior, films, ref, order):

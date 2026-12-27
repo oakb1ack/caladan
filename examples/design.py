@@ -1,7 +1,9 @@
 """Choose a low-contrast PCSEL by the power loss margin to its next mode.
 
 Run python examples/design.py --full --plot design.png for the complete sweep.
-The short run checks four designs. Only the plot needs matplotlib.
+The short run checks four designs. Only the plot needs matplotlib. The indices are
+fixed, and heating and fabrication errors are left out. Errors in the surface loss can
+change the order of the modes, so verify the result with a full-wave solver.
 """
 
 import argparse

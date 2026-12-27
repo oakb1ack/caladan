@@ -3,6 +3,22 @@
 Run `python -m benchmarks.rcwa.frequency > benchmarks/rcwa/frequency.csv`. It removes
 approximations of the coupled-wave model one at a time and takes about ten minutes on
 four cores. See "Excess loss of bright modes" in README.md.
+
+RCWA limits extrapolate the two finest runs, for an error that falls as one over the radius
+of the orders. An expansion of the matrix to first order in frequency recovers half of the
+change for circular air holes.
+
+Excess loss of bright modes over the same model at the frequency of the mode, against the
+detuning mode.omega / reference.omega - 1 at Γ:
+
+    Liang 2011, index 3           0.2 to 0.3%   below 1%
+    Liang 2011, index 2.5         0.5%          1 to 2%
+    Liang 2011, index 2           0.6 to 0.7%   5 to 6%
+    Liang 2011, air               0.9 to 1.1%   21 to 37%
+    Fan slab, air, r/a = 0.05     0.8%          1% too low
+    Fan slab, air, r/a = 0.1      2.5%          below 1%
+    Fan slab, air, r/a = 0.15     4.4%          10%
+    Fan slab, air, r/a = 0.2      6.1%          28%
 """
 
 import csv
