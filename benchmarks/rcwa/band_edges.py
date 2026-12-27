@@ -1,8 +1,8 @@
-"""All four Γ-point modes of the Liang 2011 stack against RCWA. Needs grcwa.
+"""All four Γ-point modes of the Liang 2011 stack and a thin stack against RCWA.
 
-Write to stdout. Q is infinite for a mode that symmetry keeps dark. RCWA rows whose
-Q exceeds 1e9 are dark to rounding. A fit error of 1 there means that a sample fell
-exactly on the pole, which leaves its frequency right.
+Needs grcwa. Write to stdout. Q is infinite for a mode that symmetry keeps dark. RCWA
+rows whose Q exceeds 1e9 are dark to rounding. A fit error of 1 there means that a
+sample fell exactly on the pole, which leaves its frequency right.
 """
 
 import csv
@@ -22,14 +22,26 @@ PERIOD = 295e-9
 FRACTION = 0.16
 PIXELS = 600
 INDICES = (1.0, 2.0, 2.5, 3.0, 3.3)
+THIN = "ET thin"
+CASES = [*((h, n) for h in ("CC", "ET") for n in INDICES), (THIN, 1.0)]
 CUTOFFS = (5, 10, 20, None)
 ORDERS = (49, 101, 197)
 FINEST = 397
 FIELDS = ("hole", "index", "mode", "solver", "setting", "frequency", "q", "fit_error")
 
 
+def thin(index):
+    """Return a stack with a side of 0.4a in a 120 nm film on an 80 nm layer."""
+    host, clad = cal.Material("GaAs", 3.52), cal.Material("AlGaAs", 3.31)
+    hole = cal.EquilateralTriangle(0.4 * PERIOD, cal.Material("hole", index))
+    layers = [cal.Layer(host, 80e-9), cal.Layer(host, 120e-9, pattern=hole)]
+    return cal.Structure(cal.Lattice.square(PERIOD), layers, lower=clad, upper=clad)
+
+
 def guide(hole, index):
-    """Return the Liang 2011 stack with holes of the given index."""
+    """Return the thin stack or the Liang 2011 stack with holes of the given index."""
+    if hole == THIN:
+        return thin(index)
     base = device(hole, FRACTION)
     material = cal.Material("hole", index)
     if hole == "CC":
@@ -108,13 +120,12 @@ def row(hole, index, mode, solver, setting, frequency, q, error=None):
 
 
 def caladan_rows():
-    for hole in ("CC", "ET"):
-        for index in INDICES:
-            for cutoff in CUTOFFS:
-                setting = "extrapolated" if cutoff is None else cutoff
-                for result in caladan(hole, index, cutoff):
-                    mode, *numbers = result
-                    yield row(hole, index, mode, "caladan", setting, *numbers)
+    for hole, index in CASES:
+        for cutoff in CUTOFFS:
+            setting = "extrapolated" if cutoff is None else cutoff
+            for result in caladan(hole, index, cutoff):
+                mode, *numbers = result
+                yield row(hole, index, mode, "caladan", setting, *numbers)
 
 
 def write_caladan():
@@ -130,6 +141,7 @@ def main():
     jobs = [
         (h, n, i) for n in INDICES for h, count in modes.items() for i in range(count)
     ]
+    jobs += [(THIN, 1.0, i) for i in range(4)]
     writer = csv.writer(sys.stdout, lineterminator="\n")
     with ProcessPoolExecutor(4) as pool:
         for rows in pool.map(rcwa, jobs):

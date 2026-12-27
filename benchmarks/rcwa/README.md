@@ -24,8 +24,9 @@ The four modes at Γ of the Liang 2011 stack at a filling fraction of 0.16, as t
 Frequencies agree within 0.0005. Circles keep A and B dark in both solvers.
 
 - The loss of the bright modes is 23 to 30% too high for air holes, 9% at an index of 2 and at most 5% at 2.5 and 3. At 3.3 it is 3 to 23% too high.
-- The loss of ET mode B agrees within 7% from an index of 2. Contributions that nearly cancel decide it, so it needs repeated scattering. With `repeated=False` it is about ninety times too low at an index of 2 ([scattering.csv](scattering.csv)).
-- **RCWA has not converged for ET mode A, nor for mode B with air holes.** With up to 613 orders, Q of mode A still falls by 0.4 to 3.3% in the last step ([weak.csv](weak.csv)). Do not use these six cases to judge accuracy.
+- For `ET thin` in [band_edges.csv](band_edges.csv), a thinner stack with smaller air holes, it is 32 to 36% too high, or 26 to 31% with RCWA extrapolated. Caladan does not warn.
+- The loss of ET mode B agrees within 7% from an index of 2. With `repeated=False` it is ninety times too low at 2 ([scattering.csv](scattering.csv)).
+- **RCWA has not converged for ET mode A, nor for mode B with air holes.** With up to 613 orders, Q of mode A still falls by up to 3.3% in the last step ([weak.csv](weak.csv)). Do not judge accuracy by these cases.
 - **Caladan leaves out guided TM modes.** Some lie within 0.0003 of a TE band edge ([polarization.csv](polarization.csv)).
 
 ## Bands near Γ
@@ -45,7 +46,7 @@ The same stack with a hole index of 2.5 and 3, along x and along the diagonal.
 
 ## Excess loss of bright modes
 
-Caladan solves the waves at the Bragg frequency, while bright modes lie up to 6% above it. Solving each mode at its own frequency removes most of the excess loss.
+Caladan [solves](../own_frequency/README.md#bragg-frequency) the waves at the Bragg frequency, while bright modes lie up to 6% above it. Solving each mode at its own frequency removes most of the excess loss.
 
 | Q of the bright mode | At the Bragg frequency | At its own frequency | Reference |
 |---|---:|---:|---:|
@@ -57,7 +58,6 @@ Caladan solves the waves at the Bragg frequency, while bright modes lie up to 6%
 
 The reference is RCWA extrapolated in the number of orders, or Meep for the [Fan slab](../fan_2002).
 
-- The solver keeps the Bragg frequency ([#364](https://github.com/oakb1ack/caladan/issues/364)).
 - The excess grows with `mode.omega / reference.omega - 1`, without a common limit ([frequency.py](frequency.py)).
 - Other guided waves, including TM, change the bright Q by at most 2.2% if each mode is solved at its own frequency.
 
