@@ -15,8 +15,9 @@ from .mode import _Guide, _normalize, _solve_bragg
 from .scattering import BASIC, _Scattering
 from .stack import _Stack
 
-# Why: Distance between a TM mode and a band edge, over their coupling. RCWA finds
-# Why: loss errors above 20% only below it. See benchmarks/own_frequency/README.md.
+# Why: Distance between a TM mode and a band edge, over their coupling. If each mode is
+# Why: solved at its own frequency, RCWA finds loss errors above 20% only below it. See
+# Why: benchmarks/own_frequency/README.md.
 _TM_LIMIT = 6
 
 

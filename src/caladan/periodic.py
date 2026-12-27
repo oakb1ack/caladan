@@ -8,7 +8,7 @@ from scipy.constants import c
 from scipy.optimize import linear_sum_assignment
 
 from .coupling import Coupling
-from .geometry import _group_equal, _positive
+from .geometry import _group_equal, _integer, _positive
 from .mode import BraggReference, _require_wavenumber
 
 # Why: Rx and Sx carry Ey along +x and -x, and Ry and Sy carry Ex along +y and -y.
@@ -130,6 +130,49 @@ def solve_bands(
     return track_modes(solve_periodic(coefficients, reference, q) for q in path)
 
 
+def band_curvature(
+    coefficients: Coupling | np.ndarray,
+    reference: BraggReference,
+    band: int,
+    *,
+    step: float,
+) -> np.ndarray:
+    """Estimate the 2 × 2 Hessian of angular frequency at Γ in m²/s.
+
+    band is the zero-based frequency rank at Γ. Follow its field independently
+    to (±step, 0), (0, ±step) and (±step, ±step) in rad/m. The rows and
+    columns are x, y. Halve step to check the second-order differences before
+    roundoff dominates. Keep the corners near Γ as in solve_periodic.
+
+    Raise ValueError for a degenerate band or if the Γ field does not put
+    more than half its power in exactly one sampled eigenspace.
+    """
+    band = _integer(band, "band", 0, 3)
+    _positive(step, "step")
+    center = solve_periodic(coefficients, reference)
+    if any(band in group and len(group) > 1 for group, _ in _subspaces(center)):
+        raise ValueError("band is degenerate at Γ")
+    mode = center[band]
+
+    def shift(x: int, y: int) -> float:
+        modes = solve_periodic(coefficients, reference, (x * step, y * step))
+        matches = []
+        for group, basis in _subspaces(modes):
+            share = np.linalg.norm(basis.conj().T @ mode.amplitudes) ** 2
+            if abs(share - 0.5) < 1e-12:
+                raise ValueError("ambiguous band at sample, reduce step")
+            if share > 0.5:
+                matches.append(group)
+        if len(matches) != 1 or len(matches[0]) != 1:
+            raise ValueError("ambiguous or degenerate band at sample, reduce step")
+        return modes[matches[0][0]].detuning - mode.detuning
+
+    xx = shift(1, 0) + shift(-1, 0)
+    yy = shift(0, 1) + shift(0, -1)
+    xy = (shift(1, 1) + shift(-1, -1) - shift(1, -1) - shift(-1, 1)) / 4
+    return np.array([[xx, xy], [xy, yy]]) * (c / reference.group_index / step**2)
+
+
 def _subspaces(modes: Sequence[PeriodicMode]) -> list[tuple[list[int], np.ndarray]]:
     """Group modes of equal value, each with an orthonormal basis."""
     values = np.array([m.detuning - 1j * m.amplitude_loss for m in modes])
@@ -184,3 +227,55 @@ def track_modes(
                 order[row] = replace(modes[i], amplitudes=v)
         tracked.append(tuple(order[row] for row in range(4)))
     return tracked
+
+
+def group_velocity(
+    path: Iterable[tuple[float, float]],
+    bands: Sequence[Sequence[PeriodicMode]],
+) -> np.ndarray:
+    """Return signed dω/ds in m/s for the four tracked bands along a path.
+
+    Pass the same (kx, ky) points in rad/m as to solve_bands and its result.
+    Each row corresponds to a point, each column to a tracked band. Distance s
+    increases along the path, so reversing the traversal reverses the sign.
+
+    Fit a quadratic through each interior point and its two neighbors, allowing
+    unequal spacing. Return NaN at endpoints, turns and wherever the three
+    samples include a degeneracy or lack unique field matches in either
+    direction. A unique match projects more than half the field power onto
+    its own band and less than half onto each other eigenspace. Refine the
+    path to check for unresolved crossings.
+    """
+    points = np.asarray(list(path), dtype=float)
+    if points.shape != (len(bands), 2) or len(bands) < 3:
+        raise ValueError("expected at least three wavevector pairs and matching bands")
+    if any(len(row) != 4 for row in bands):
+        raise ValueError("expected four tracked modes per point")
+    delta = np.diff(points, axis=0)
+    lengths = np.linalg.norm(delta, axis=1)
+    if not np.all(np.isfinite(lengths) & (lengths > 0)):
+        raise ValueError("expected finite wavevectors with nonzero steps")
+    tangents = delta / lengths[:, None]
+    straight = np.linalg.norm(np.diff(tangents, axis=0), axis=1) < 1e-10
+
+    # Why: Nonorthogonal fields can have more than one plausible match.
+    # Why: Check both directions and compare degenerate spaces as a whole.
+    spaces = [_subspaces(row) for row in bands]
+    clear = np.ones((len(delta), 4), dtype=bool)
+    for i in range(len(delta)):
+        for start, end in ((i, i + 1), (i + 1, i)):
+            fields = np.column_stack([mode.amplitudes for mode in bands[start]])
+            for group, basis in spaces[end]:
+                shares = np.sum(abs(basis.conj().T @ fields) ** 2, axis=0)
+                unique = shares < 0.5 - 1e-12
+                unique[group] = (len(group) == 1) & (shares[group] > 0.5 + 1e-12)
+                clear[i] &= unique
+
+    omega = np.array([[mode.omega for mode in row] for row in bands])
+    slopes = np.diff(omega, axis=0) / lengths[:, None]
+    left, right = lengths[:-1, None], lengths[1:, None]
+    derivative = (right * slopes[:-1] + left * slopes[1:]) / (left + right)
+    result = np.full(omega.shape, np.nan)
+    valid = straight[:, None] & clear[:-1] & clear[1:]
+    result[1:-1] = np.where(valid, derivative, np.nan)
+    return result

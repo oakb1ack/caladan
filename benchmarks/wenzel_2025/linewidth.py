@@ -1,4 +1,8 @@
-"""Compare the linewidth and what it is made of with Wenzel et al. (2025)."""
+"""Compare the linewidth and what it is made of with Wenzel et al. (2025).
+
+figures8-10.csv holds the curves of Figs. 8 to 10, read from the vector graphics of the
+paper. The carriers are uniform, as in the paper.
+"""
 
 import warnings
 from concurrent.futures import ProcessPoolExecutor

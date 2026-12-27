@@ -463,6 +463,9 @@ def solve_finite(
     Every returned mode has a relative residual below 1e-9. Raise RuntimeError
     if a mode cannot be found to that accuracy.
 
+    Modes that vary too fast for the model can have the lowest loss. Check
+    FiniteMode.resolved, or use solve_lasing, which leaves them out.
+
     reflectivity is the complex amplitude that an edge sends back, for all edges or
     for the left, right, lower and upper one. It is the ratio of the incoming to the
     outgoing wave at the edge, so its phase includes where the edge cuts the lattice.

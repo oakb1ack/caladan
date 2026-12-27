@@ -2,6 +2,9 @@
 
 Run `python -m benchmarks.meep_2d.simulate FOLDER` with Meep. Finished cases are kept.
 Lengths are in periods, frequencies in c/a.
+
+From 16 to 32 pixels per period, αL changes by less than 1%. An absorber of 1.5 to 6
+periods or a run time of 1000 to 2200 changes it by at most 0.0012.
 """
 
 import argparse

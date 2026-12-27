@@ -224,6 +224,26 @@ dependencies = ["ignored"]
         self.assertIn(":6: none.md", errors[0])
         self.assertIn(":7: b.md#none", errors[1])
 
+    def test_page_limits(self):
+        for name, limit in (
+            ("README.md", 500),
+            ("examples/README.md", 400),
+            ("benchmarks/a/README.md", 400),
+            ("benchmarks/rcwa/README.md", 900),
+        ):
+            with self.subTest(name=name):
+                # Why: One long line must count as many words.
+                self.assertEqual(list(lint.page_errors(name, "word " * limit)), [])
+                (error,) = lint.page_errors(name, "word " * (limit + 1))
+                self.assertIn(f"{name}: cut {limit + 1} words to {limit}", error)
+        self.assertEqual(list(lint.page_errors("CHANGELOG.md", "word " * 9000)), [])
+
+    def test_one_page_per_benchmark(self):
+        for name in ("benchmarks/README.md", "benchmarks/a/README.md", "docs/a.md"):
+            self.assertEqual(list(lint.page_errors(name, "")), [])
+        (error,) = lint.page_errors("benchmarks/a/notes.md", "")
+        self.assertIn("README.md beside it", error)
+
     def test_changelog_structure(self):
         good = "# Changelog\n\n## Unreleased\n\n### Added\n\n- A\n\n## 0.1.0\n\n### Added\n\n- B\n"
         self.assertEqual(list(lint.changelog_errors(self.write("c.md", good))), [])

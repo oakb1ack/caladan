@@ -1,6 +1,8 @@
 """Current and power at which a second mode lases, against the size of the air device.
 
 The paper leaves out spatial hole burning, so there is no published value to compare.
+
+The current density goes up to 1 kA/cm² with a diffusion coefficient of 10 cm²/s.
 """
 
 import sys
