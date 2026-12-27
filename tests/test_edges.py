@@ -80,6 +80,42 @@ class EdgeTests(unittest.TestCase):
                 abs(a.fields[0]), abs(b.fields[0, ::-1]), atol=1e-6
             )
 
+    def test_unequal_facets_share_the_loss(self):
+        left, right = 0.9, 0.3 * np.exp(1j)
+        # Why: A wave grows by 1 / |left × right| in power over one pass. The power that
+        # Why: arrives at the two facets therefore has the ratio |right| / |left|.
+        expected = (1 - 0.9**2) / (1 - 0.3**2) * 0.3 / 0.9
+        target = -0.5 + 0.5j * math.log(0.27)
+        for turn in (False, True):
+            edges = (0, 0, left, right) if turn else (left, right, 0, 0)
+            names = ("lower", "upper") if turn else ("left", "right")
+            for n in (10, 40):
+                (mode,) = cal.solve_finite(
+                    cal.Coupling(ZERO, ZERO),
+                    LENGTH,
+                    sections=n,
+                    target=target,
+                    reflectivity=edges,
+                )
+                near, far = (mode.edge_losses[name] for name in names)
+                self.assertAlmostEqual((near + far) / mode.power_loss, 1, delta=1e-8)
+                self.assertAlmostEqual(near / far / expected, 1, delta=1e-9)
+
+    def test_each_edge_of_a_coupled_cavity(self):
+        terms = cal.solve_coupling(structure("CC"))
+        call = {"sections": 16, "target": -1 - 0.4j}
+        (mode,) = cal.solve_finite(terms, LENGTH, reflectivity=(1, 0, 0, 0), **call)
+        losses = mode.edge_losses
+        self.assertAlmostEqual(losses["left"] / mode.edge_loss, 0, delta=1e-12)
+        self.assertGreater(min(losses[x] for x in ("right", "lower", "upper")), 0)
+        balance = sum(losses.values()) + mode.surface_loss + mode.absorption_loss
+        self.assertAlmostEqual(balance / mode.power_loss, 1, delta=1e-8)
+        # Why: Circular holes and equal edges leave opposite edges equivalent.
+        for mode in cal.solve_lasing(terms, LENGTH).modes:
+            losses = mode.edge_losses
+            for a, b in (("left", "right"), ("lower", "upper")):
+                self.assertAlmostEqual(losses[a] / losses[b], 1, delta=1e-6)
+
     def test_lossless_mirrors_leave_the_surface_loss(self):
         terms = cal.solve_coupling(structure("CC"))
         result = cal.solve_lasing(terms, LENGTH, reflectivity=1)
