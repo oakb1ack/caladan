@@ -16,6 +16,7 @@ Each directory compares Caladan with published results. It holds the scripts, re
 | [gme](gme) | Near-Γ bands and radiative decay in the Fan slab | Legume |
 | [cell_field](cell_field) | Field inside one cell of a slab in air | Meep |
 | [meep_2d](meep_2d) | Edge loss of finite 2D crystals | Meep |
+| [finite_3d](finite_3d) | Loss and mode order of small finite 3D crystals | Meep |
 | [liu_2012](liu_2012) | Transmission of the same slab | S4 |
 | [cerjan_2019](cerjan_2019) | Bound states of a slab between columns | Meep |
 
