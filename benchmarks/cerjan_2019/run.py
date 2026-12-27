@@ -2,7 +2,12 @@
 
 Run `python -m benchmarks.cerjan_2019.run` from the repository root to redraw
 the recorded Meep rows. Add --meep to rerun them. Wavevectors are in units of
-pi / a and frequencies are a / wavelength. See README.md in this directory.
+pi / a and frequencies are a / wavelength.
+
+The columns are 0.46a by 0.23a and run 1a past the slab into a 4a absorber. Meep fields vary
+as exp(-2πi(f + iγ)t), so Q = f / (-2γ). A decay that changes the amplitude by under 1% over
+the run gives a lower bound. The band is followed from Γ by the overlap of Hz at the midplane.
+Base runs use 20 pixels per a and 400 time units.
 """
 
 import argparse

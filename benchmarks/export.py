@@ -1,4 +1,8 @@
-"""Translate a Caladan structure into full-wave geometry in units of |a1|."""
+"""Translate a Caladan structure into full-wave geometry in units of |a1|.
+
+The first film is at the bottom. See fan_2002/run.py for a use with Meep and
+liu_2012/run.py for one with S4.
+"""
 
 import math
 
@@ -22,7 +26,11 @@ def _vertices(hole, a):
 
 
 def s4_simulation(structure, requested):
-    """Return an unexcited S4 simulation, incident from below and exiting above."""
+    """Return an S4 simulation with the lattice, films and exterior media.
+
+    Set the excitation separately. Light enters from the lower medium, the layer
+    "incident", and leaves through "exit".
+    """
     import S4
 
     layers = _layers(structure)

@@ -646,7 +646,10 @@ class Structure:
         return {"lower": orders(self.lower), "upper": orders(self.upper)}
 
     def epsilon_fourier(self, layer: int, m: int, n: int) -> complex:
-        """Average ε(r) exp(-i G·r) over one cell, with G = m b1 + n b2."""
+        """Average ε(r) exp(-i G·r) over one cell, with G = m b1 + n b2.
+
+        Liang's papers use the opposite sign. liang_indices converts the indices.
+        """
         layer, m, n = index(layer), index(m), index(n)
         if not 0 <= layer < len(self._layers):
             raise IndexError("layer index out of range")
