@@ -118,6 +118,13 @@ class RepeatedScatteringTests(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, "converge"):
             _solve(lambda x: shift @ x, right, limit=5)
 
+    def test_solver_takes_many_steps(self):
+        # Why: This needs one step per row, more than the first basis array holds.
+        shift = np.roll(np.eye(110), 1, axis=0)
+        right = np.eye(110, 1, dtype=complex)
+        found = _solve(lambda x: shift @ x, right)
+        np.testing.assert_allclose(shift @ found, right, atol=1e-12)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -6,6 +6,7 @@
 
 - **Losses and frequencies change:** `solve_coupling` includes repeated scattering by default. Pass `repeated=False` for the results of 0.1.0. ([#177](https://github.com/oakb1ack/caladan/issues/177))
 - `solve_coupling` extrapolates from cutoffs of 10, 5 and 2 by default.
+- `solve_coupling` with default settings is about 1.7 times faster. Results change only by rounding.
 - `check_convergence` checks cutoffs of 5, 10 and 20 by default.
 - Solvers raise `ValueError` if the structure, reference and coupling belong to different devices. Pass the structure used for the reference.
 

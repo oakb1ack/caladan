@@ -8,6 +8,7 @@ from itertools import pairwise, product
 
 import numpy as np
 from scipy.fft import fft2, ifft2, next_fast_len
+from scipy.linalg import solve_triangular
 from scipy.special import eval_legendre, roots_legendre
 
 from .geometry import Material, Structure
@@ -180,30 +181,44 @@ def _without_bound(response, square, bound, limits):
 
 def _solve(apply, right, tolerance=1e-12, limit=200):
     """Solve apply(x) = right for all columns at once with block GMRES."""
-    basis, corner = np.linalg.qr(right)
-    blocks, width = [basis], right.shape[1]
-    hessenberg = np.zeros((0, 0), complex)
+    first, corner = np.linalg.qr(right)
+    size, width = right.shape
+    # Why: One array lets each projection be a single matrix product. Typical solves take
+    # Why: up to 45 steps, and the unused part takes no memory until it is written.
+    room = 48 * width
+    basis = np.empty((size, room), complex, order="F")
+    basis[:, :width] = first
+    target, rotations, columns = corner, [], []
     for step in range(limit):
-        new = apply(blocks[-1])
-        column = []
+        end = (step + 1) * width
+        known = basis[:, :end]
+        new = apply(known[:, -width:])
+        column = np.zeros((end + width, width), complex)
         # Why: A second pass restores the orthogonality that rounding takes.
         for _ in range(2):
-            parts = [b.conj().T @ new for b in blocks]
-            new = new - sum(b @ h for b, h in zip(blocks, parts, strict=True))
-            column.append(np.concatenate(parts))
-        block, last = np.linalg.qr(new)
-        grown = np.zeros(((step + 2) * width, (step + 1) * width), complex)
-        grown[: hessenberg.shape[0], : hessenberg.shape[1]] = hessenberg
-        grown[:, step * width :] = np.concatenate([sum(column), last])
-        hessenberg = grown
-        target = np.zeros((len(grown), width), complex)
-        target[:width] = corner
-        weights = np.linalg.lstsq(grown, target, rcond=None)[0]
-        error = np.linalg.norm(grown @ weights - target) / np.linalg.norm(corner)
+            part = (new.conj().T @ known).conj().T
+            new = new - known @ part
+            column[:end] += part
+        block, column[end:] = np.linalg.qr(new)
+        # Why: Updating the QR factors gives the residual without a new least-squares fit.
+        for i, rotation in enumerate(rotations):
+            rows = slice(i * width, (i + 2) * width)
+            column[rows] = rotation @ column[rows]
+        q, column[-2 * width :] = np.linalg.qr(column[-2 * width :], mode="complete")
+        rotations.append(q.conj().T)
+        columns.append(column[:end])
+        target = np.concatenate([target, np.zeros((width, width))])
+        target[-2 * width :] = rotations[-1] @ target[-2 * width :]
+        error = np.linalg.norm(target[-width:]) / np.linalg.norm(corner)
         if error < tolerance:
-            weights = weights.reshape(step + 1, width, width)
-            return sum(b @ w for b, w in zip(blocks, weights, strict=True))
-        blocks.append(block)
+            triangle = np.zeros((end, end), complex)
+            for i, c in enumerate(columns):
+                triangle[: len(c), i * width : (i + 1) * width] = c
+            return known @ solve_triangular(triangle, target[:end])
+        if end == basis.shape[1]:
+            basis = np.empty((size, end + room), complex, order="F")
+            basis[:, :end] = known
+        basis[:, end : end + width] = block
     raise RuntimeError(f"repeated scattering did not converge (residual {error:.1e})")
 
 
@@ -294,7 +309,9 @@ class _Scattering:
         span = range(-2 * cutoff, 2 * cutoff + 1)
         contrast = np.array([[coefficients(i, j) for j in span] for i in span])
         contrast[2 * cutoff, 2 * cutoff] = 0
-        length = next_fast_len(3 * n)
+        # Why: Only the central n orders are kept, and a period of 2n - 1 wraps none of
+        # Why: the others onto them.
+        length = next_fast_len(2 * n - 1)
         kernel = fft2(contrast, (length, length), axes=(0, 1))[
             :, :, None, :, None, None
         ]
