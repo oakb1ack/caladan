@@ -1,6 +1,6 @@
 # Instructions for coding agents
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md) for how to prepare a change and the [README conventions](README.md#conventions) for the physics. [benchmarks/README.md](benchmarks/README.md) explains the comparisons with papers. This page lists only what is easy to get wrong and `tools/check.py` cannot detect.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) for how to prepare a change and the [README conventions](README.md#conventions) for the physics. [benchmarks/README.md](benchmarks/README.md) explains the comparisons with papers. Follow the [documentation rules](CONTRIBUTING.md#write-documentation). This page lists only what is easy to get wrong and `tools/check.py` cannot detect.
 
 ## Checks
 
@@ -27,7 +27,7 @@ source .venv/bin/activate
 - Lengths are in metres and fields vary as exp(−iωt), so loss is a positive imaginary index and papers may have the opposite signs.
 - Coupled waves are ordered Rx, Sx, Ry, Sy.
 - α in a finite eigenvalue (δ − iα)L is an amplitude loss. The power loss is 2α. Name the one you report.
-- One problem per PR, with a changelog entry for each user-visible change. Check open PRs and issue comments first, because someone may already be working on it.
+- Check open PRs and issue comments first, because someone may already be working on it.
 - `main` accepts only up-to-date branches and has no auto-merge. Merge one PR at a time, then update the next and wait for **PR checks**.
 
 ## Known traps

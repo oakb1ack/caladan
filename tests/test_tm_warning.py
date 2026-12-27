@@ -65,6 +65,24 @@ class TMWarningTests(unittest.TestCase):
                 self.assertLess(abs(float(row["tm_ratio"])), _TM_LIMIT)
         self.assertEqual(sum(abs(float(r["tm_ratio"])) < _TM_LIMIT for r in rows), 16)
 
+    def test_documented_errors(self):
+        # Why: The README gives caladan_q. own_q leaves out the error of the Bragg frequency.
+        documented = {
+            ("caladan_q", True): (8, 0.385),
+            ("caladan_q", False): (9, 0.758),
+            ("own_q", True): (5, 0.389),
+            ("own_q", False): (8, 0.808),
+        }
+        for (model, flagged), (count, lowest) in documented.items():
+            with self.subTest(model=model, flagged=flagged):
+                ratios = [
+                    float(row[model]) / float(row["rcwa_197_q"])
+                    for row in table(HERE / "limit.csv")
+                    if (abs(float(row["tm_ratio"])) < _TM_LIMIT) == flagged
+                ]
+                self.assertEqual(sum(abs(r - 1) > 0.1 for r in ratios), count)
+                self.assertAlmostEqual(min(ratios), lowest, places=3)
+
 
 if __name__ == "__main__":
     unittest.main()

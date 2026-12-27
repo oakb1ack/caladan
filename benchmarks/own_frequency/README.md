@@ -11,7 +11,7 @@ python -m benchmarks.own_frequency.run limit       # 15 minutes, needs grcwa
 
 ## Bragg frequency
 
-At threshold, solving at the frequency of the lasing mode changes the loss by at most 1.4%, the margin by at most 8% and the wavelength by at most 0.13 nm ([finite.csv](finite.csv)). It takes two to three times as long. The solver therefore keeps the Bragg frequency.
+At threshold, solving each mode at its own frequency changes the loss by at most 1.4%, the margin by at most 8% and the wavelength by at most 0.13 nm ([finite.csv](finite.csv)). It takes six to ten times as long. The solver therefore keeps the Bragg frequency.
 
 - The effect on the radiative Q of a mode without gain is larger. See [excess loss of bright modes](../rcwa/README.md#excess-loss-of-bright-modes).
 - No full-wave solver has checked these cavities.
@@ -38,7 +38,7 @@ Q of band C at Γ as the film thickness moves a TM mode through it, for triangle
 
 | Bands | Number | Q wrong by more than 10% | Largest error |
 |---|---:|---:|---|
-| Flagged | 16 | 5 | 2.6 times too low |
-| Not flagged | 20 | 8 | 19% too low |
+| Flagged | 16 | 8 | 2.6 times too low |
+| Not flagged | 20 | 9 | 24% too low |
 
-Every error above 20% is flagged, but most flagged bands agree within 10%. RCWA has not converged for some weak modes.
+**No warning does not mean that the loss is right.** Three bands that are not flagged are 21 to 24% off, partly because of the fixed Bragg frequency. RCWA has not converged for some weak modes.

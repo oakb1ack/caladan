@@ -1,4 +1,14 @@
-"""Measure one solver at a time in fresh Linux processes."""
+"""Measure one solver at a time in fresh Linux processes.
+
+Each row runs with one thread. Three wall times follow one warmup. Peak memory covers
+the whole process through the timed calls, including imports and setup. The finite
+solve reuses a coupling matrix, whose assembly counts toward memory but not time.
+
+overlap compares the four waves with those at cutoff 10 and order 16, or the field with
+that on 48 sections, to check that the rows describe the same mode. It must exceed 0.99.
+It does not show that the loss has converged. Zero sections and count mark assembly. To
+measure another checkout, point PYTHONPATH at its src directory.
+"""
 
 import csv
 import inspect

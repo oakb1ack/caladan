@@ -455,18 +455,22 @@ def main(arguments=None) -> int:
     parser.add_argument(
         "--list",
         action="store_true",
-        help="list selectable records without computing them",
+        help="list selectable records without computing them, and mark those that use "
+        "stored results of another solver",
     )
     parser.add_argument(
         "--checkpoint-dir",
         type=Path,
-        help="save and reuse completed records in DIR",
+        help="save completed records in DIR and reuse them if the Git revision, inputs, "
+        "solver source and numerical environment match. Needs a Git checkout",
         metavar="DIR",
     )
     parser.add_argument(
         "--manifest",
         type=Path,
-        help="save run metadata and reference hashes to a new JSON file",
+        help="save library versions, Git revision, BLAS build, thread settings and the "
+        "SHA-256 of each reference to a new JSON file before computing. The revision "
+        "leaves out uncommitted edits, and is null without a checkout",
     )
     args = parser.parse_args(arguments)
     names = args.names
