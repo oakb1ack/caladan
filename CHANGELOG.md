@@ -11,6 +11,7 @@
 
 ### Added
 
+- A [benchmark](benchmarks/finite_3d) compares small finite crystals with Meep in full 3D. The lasing mode agrees, but the gap to the next mode is too large. ([#194](https://github.com/oakb1ack/caladan/issues/194))
 - `group_velocity` computes signed slopes in m/s along a path of wavevectors. ([#254](https://github.com/oakb1ack/caladan/issues/254))
 - `band_curvature` estimates the curvature tensor of an isolated band at Γ. ([#253](https://github.com/oakb1ack/caladan/issues/253))
 - `solve_leaky_te` estimates substrate leakage of a lossless vertical guide. ([#75](https://github.com/oakb1ack/caladan/issues/75))

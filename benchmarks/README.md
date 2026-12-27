@@ -1,6 +1,6 @@
 # Benchmarks
 
-Each directory compares Caladan with published results or another solver. It holds the scripts, data, main result and caveats.
+Each directory compares Caladan with published results or another solver. It holds scripts, data, main result and caveats.
 
 | Directory | Reference | External solver |
 |---|---|---|
@@ -16,6 +16,7 @@ Each directory compares Caladan with published results or another solver. It hol
 | [gme](gme) | Near-Γ bands, decay and bound-state winding in the Fan slab | Legume |
 | [cell_field](cell_field) | Field inside one cell of a slab in air | Meep |
 | [meep_2d](meep_2d) | Edge loss of finite 2D crystals | Meep |
+| [finite_3d](finite_3d) | Modes of small 3D crystals | Meep |
 | [liu_2012](liu_2012) | Transmission of the same slab | S4 |
 | [cerjan_2019](cerjan_2019) | Bound states of a slab between columns | Meep |
 | [mask](mask) | Modes after a GDSII export, rounding and readback | gdstk |
@@ -25,15 +26,15 @@ Each directory compares Caladan with published results or another solver. It hol
 
 ## Rerun
 
-Recompute every benchmark that needs only Caladan and compare it with the recorded data. This takes about six minutes. The exit code is 1 if a change exceeds its limit.
+Recompute every benchmark that needs only Caladan and compare with the recorded data, in about six minutes. The exit code is 1 if a change exceeds its limit.
 
 ```sh
 python -m benchmarks
 python -m benchmarks liang_2011 wenzel_2025/linewidth.csv   # only these
 ```
 
-- `--list` prints the names without computing anything.
-- `--checkpoint-dir DIR` keeps completed records, so an interrupted run can resume.
+- `--list` prints the names only.
+- `--checkpoint-dir DIR` keeps completed records, to resume an interrupted run.
 - `--manifest FILE` records versions, thread settings and reference hashes.
 
 `python -m benchmarks --help` explains each option. Meep, S4, grcwa, cwt3d, Legume, gdstk and matplotlib are needed only to recompute external references or draw figures.

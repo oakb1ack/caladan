@@ -173,7 +173,7 @@ def detuning(frequency, resolution):
     return 2 / grid * np.arcsin(math.sqrt(AVERAGE) * grid * sine) - BETA
 
 
-def fit(signal, step, tolerance):
+def fit(signal, step, tolerance, center=CENTER, width=0.012):
     """Return (frequency, rate, amplitude, vector) of the decaying waves in a signal."""
     before, after = signal[:, :-1], signal[:, 1:]
     u, s, vh = np.linalg.svd(before, full_matrices=False)
@@ -185,7 +185,7 @@ def fit(signal, step, tolerance):
     amplitudes = abs(np.linalg.solve(vectors, start))
     frequencies = (1 - np.angle(roots) / math.tau) / step
     rates = -np.log(abs(roots)) / step
-    keep = (rates > 0) & (abs(frequencies - CENTER) < 0.012)
+    keep = (rates > 0) & (abs(frequencies - center) < width)
     vectors = (u @ vectors).T
     return [
         tuple(row)
