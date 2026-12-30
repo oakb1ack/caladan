@@ -14,6 +14,28 @@ import caladan as cal
 AIR = cal.Material("air", 1)
 
 
+class ArchiveCompatibilityTests(unittest.TestCase):
+    def test_format_v1(self):
+        path = Path(__file__).parent / "fixtures" / "v1.npz"
+        loaded = cal.load_results(path)
+        self.assertEqual(loaded.caladan_version, "0.1.0")
+        self.assertEqual(loaded.settings, {"cutoff": 2})
+        self.assertEqual(loaded.structure.lattice.a1, (295e-9, 0.0))
+        bands = loaded.results["bands"]
+        self.assertEqual([band.label for band in bands], list("ABCD"))
+        selected = loaded.results["selected"]
+        self.assertIs(selected, bands[-1])
+        self.assertAlmostEqual(selected.power_loss, 110929.80591458318)
+        self.assertAlmostEqual(np.linalg.norm(selected.amplitudes), 1.0)
+        with np.load(path, allow_pickle=False) as archive:
+            metadata = json.loads(str(archive["metadata"][()]))
+        self.assertEqual(metadata["format_version"], 1)
+        self.assertEqual(metadata["units"]["length"], "m")
+        self.assertEqual(
+            metadata["units"]["wavenumber, coupling, detuning and loss"], "1/m"
+        )
+
+
 class StorageTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
