@@ -20,8 +20,8 @@ from .stack import _Stack
 # Why: benchmarks/own_frequency/README.md.
 _TM_LIMIT = 6
 
-# Why: Losses then change by less than a millionth, while the cutoff leaves up to 8%. See
-# Why: benchmarks/cost/README.md. Differences of two results need a smaller value.
+# Why: In benchmarks/cost/README.md the cutoff changes the loss by much more
+# Why: than this residual does. Differences of two results need a smaller value.
 _TOLERANCE = 1e-9
 
 
