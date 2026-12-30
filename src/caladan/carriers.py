@@ -132,7 +132,8 @@ class CarrierMap:
     defect, radiative and auger are the parts of recombined, also in carriers per
     second. Each is GainMedium.recombination_terms summed over the cells, times the
     cell area and the thickness of all active layers. radiative counts spontaneous
-    emission only, because stimulated is separate.
+    emission only, because stimulated is separate. When constructing a map by
+    hand, omitted contributions are NaN.
     """
 
     density: np.ndarray
@@ -140,9 +141,9 @@ class CarrierMap:
     recombined: float
     stimulated: float
     escaped: float
-    defect: float
-    radiative: float
-    auger: float
+    defect: float = math.nan
+    radiative: float = math.nan
+    auger: float = math.nan
 
 
 def solve_carriers(

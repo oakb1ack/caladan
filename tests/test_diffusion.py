@@ -20,6 +20,12 @@ def solve(current, length, medium=WENZEL_2025, **options):
 
 
 class DiffusionTests(unittest.TestCase):
+    def test_map_without_a_recombination_breakdown(self):
+        result = cal.CarrierMap(np.ones((1, 1)), 3, 2, 1, 0)
+        self.assertEqual(result.recombined, 2)
+        for term in (result.defect, result.radiative, result.auger):
+            self.assertTrue(math.isnan(term))
+
     def assert_conserved(self, result):
         lost = result.recombined + result.stimulated + result.escaped
         self.assertAlmostEqual(lost / result.injected, 1, delta=1e-8)
