@@ -10,7 +10,7 @@ Caladan is a Python library for modeling photonic crystal surface-emitting laser
 
 ## Features
 
-- Band edges, radiation loss and near-Γ bands of periodic structures
+- Band edges, radiation loss and [near-Γ bands](examples/near_gamma_bands.py) of periodic structures
 - Modes and threshold losses of square and rectangular cavities
 - Far fields with polarization, refraction and beam quality
 - Threshold gain, output power, linewidth and spatial hole burning
@@ -65,7 +65,7 @@ Caladan is suited to low-contrast semiconductor PCSELs. For a typical laser, ban
 
 **The margin to the next mode can be too large.** In crystals 20 and 30 periods wide, it is 1.6 to 8 times the margin in [Meep](benchmarks/finite_3d/README.md#results). The error in larger cavities is not known.
 
-The [benchmarks](benchmarks/README.md) compare Caladan with published results, RCWA and Meep, and record where they disagree.
+The [benchmarks](benchmarks/README.md) compare Caladan with published results, [RCWA bands near Γ](benchmarks/rcwa/README.md#bands-near-γ) and Meep, and record where they disagree.
 
 ## Citation
 
