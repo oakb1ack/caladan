@@ -151,6 +151,7 @@ class FarField:
         onto each ray. Looking toward the source with u right and v up, positive
         s3 rotates counterclockwise with time (u + i v for exp(-i omega t)).
         s1 compares u with v and s2 compares +45 with -45 degrees.
+        See examples/circular_polarization.py for a normal ray on both surfaces.
 
         On the map s0 equals intensity. For a cone, undo the ray rotations into
         the common analyzer frame and integrate incoherently over solid angle.
