@@ -2,6 +2,7 @@
 
 import math
 import unittest
+from unittest.mock import patch
 
 import numpy as np
 from scipy import sparse
@@ -13,6 +14,7 @@ from benchmarks.finite_3d.compare import (
     HERE,
     PERIOD,
     device,
+    follow,
     grid_coupling,
     lowest,
     settle,
@@ -56,6 +58,17 @@ class FiniteCrystalTests(unittest.TestCase):
         lasing = min(plain[plain.real < 0], key=lambda v: -v.imag)
         expected = lasing + math.pi**2 / (4 * math.pi * 20)
         self.assertLess(min(abs(shifted - expected)), 0.02 * abs(expected - lasing))
+
+    def test_unconverged_match_cannot_report_a_loss(self):
+        mode = {"value": 0j, "shape": None, "mode": "ee+"}
+        module = "benchmarks.finite_3d.compare"
+        trials = [(0.98, complex(i)) for i in range(1, 7)]
+        with (
+            patch(f"{module}.outgoing", return_value=(None, None)),
+            patch(f"{module}.partner", side_effect=trials),
+            self.assertRaisesRegex(RuntimeError, "did not converge"),
+        ):
+            follow(self.coupling, 20, mode)
 
     def test_open_sides_match_a_wider_grid(self):
         # Why: Rx and Sx alone, on a grid that goes on beside the crystal without

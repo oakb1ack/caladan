@@ -164,6 +164,10 @@ def follow(coupling, periods, mode):
         return value, overlap
 
     value, overlap = settle(coupling, periods, mode["value"], choose)
+    if not np.isfinite(value):
+        raise RuntimeError(
+            f"open sides did not converge for {mode['mode']} at {periods} periods"
+        )
     return overlap, value
 
 

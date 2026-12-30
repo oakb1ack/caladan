@@ -22,11 +22,10 @@ Amplitude loss αL of the lasing mode, and its gap to the next mode ([gaps.csv](
 | 30 | 15 | 0.368 | 0.369 | 0.054 | 0.240 | 0.068 | 0.126 |
 | 30 | 20 | 0.404 | 0.400 | 0.132 | 0.316 | 0.104 | 0.162 |
 
-- **The lasing mode agrees.** Its loss is within 2% and its envelope overlap is at least 0.994.
+- The lasing mode agrees. Its loss is within 2% and its envelope overlap is at least 0.994.
 - **Caladan's gap is 1.6 to 8 times too large.**
-- **The main cause is sideways spreading,** a shift of q²/2β that the four-wave equations leave out. [compare.py](compare.py) adds it with nothing fitted. The envelopes are zero at the sides, or continue as light that leaves (open).
-- **Open sides describe the modes best.** The mean overlap with 82 Meep modes is 0.79 in Caladan, 0.90 with zero sides and 0.95 with open sides ([modes.csv](modes.csv)). The gap is closer with zero sides.
-- **`solve_lasing` misses the lasing mode of this film from 70 µm to 1 mm.** `FiniteMode.resolved` rejects it, and the mode returned has 2.3 times its loss.
+- The main cause is sideways spreading, a shift of q²/2β that the four-wave equations leave out. [compare.py](compare.py) adds it with nothing fitted. The envelopes are zero at the sides, or continue as light that leaves (open).
+- Open sides give the highest mean overlap. The mean overlap with 82 Meep modes is 0.79 in Caladan, 0.90 with zero sides and 0.95 with open sides ([modes.csv](modes.csv)). The gap is closer with zero sides.
 
 ## Limits
 
