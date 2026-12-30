@@ -32,9 +32,10 @@ Install [Caladan](../README.md#install) and run the commands from the repository
 
 | Command | What to look for |
 |---|---|
-| `python examples/threshold_gain.py` | Material gain required with a doped cladding. |
-| `python examples/carriers.py` | Carrier density and current at threshold. |
-| `python examples/electrode.py` | Effect of electrode diameter on mode discrimination. |
+| `python examples/threshold_gain.py` | Gain with doped cladding. |
+| `python examples/carriers.py` | Threshold current. |
+| `python examples/pump_shapes.py` | Equal-current pump profiles. |
+| `python examples/electrode.py` | Mode discrimination versus electrode diameter. |
 | `python examples/light_current.py` | Power leaving each surface as current increases. |
 
 ## Longer studies
