@@ -21,3 +21,19 @@ python -m benchmarks.cost.run > cost.csv   # Linux only
 - Four modes at 32 sections take 1238 ms, because the solver also searches for repeated eigenvalues.
 
 [cost.csv](cost.csv) holds these rows, from commit fcee4d2. [main.csv](main.csv) holds commit a09ea18, which scatters light once, on an Intel Core Ultra 5 225F. Both use Python 3.14.4, NumPy 2.5.5 and SciPy 1.18.1.
+
+## Report a slowdown
+
+Run this single 32-section case on Linux at both the last fast commit and the suspect commit. Use the same idle machine and dependency versions. Activate the editable install for each checkout.
+
+```sh
+export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1
+git rev-parse HEAD
+grep -m1 'model name' /proc/cpuinfo
+python -c 'import platform, numpy, scipy, caladan; print(platform.python_version(), numpy.__version__, scipy.__version__, caladan.__version__, caladan.__file__)'
+python -m benchmarks.cost.run 10 16 32 1 1
+```
+
+Include both outputs and any changes to the thread settings. Check that the module path points to each checkout. After the six case fields, the row gives three times in ms after one warmup, peak process memory in MiB, overlap and power loss (/m). Compare median times. Memory includes coupling assembly, which the timer excludes.
+
+Each run checks that the mode is resolved and its overlap with the 48-section reference exceeds 0.99. Compare power loss across revisions too. If it changes appreciably, check the fields before attributing the timing difference to a slowdown.

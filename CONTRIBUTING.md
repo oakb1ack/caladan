@@ -10,6 +10,8 @@ source .venv/bin/activate   # Windows: .venv\Scripts\Activate.ps1
 python -m pip install -e . -r tools/requirements.txt
 ```
 
+[Report a slowdown](benchmarks/cost/README.md#report-a-slowdown).
+
 ## Prepare a change
 
 ```sh
