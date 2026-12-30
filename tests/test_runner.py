@@ -1,4 +1,5 @@
 import io
+import json
 import time
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
@@ -25,6 +26,33 @@ class RunnerTests(unittest.TestCase):
             with mock.patch.object(runner, "ROOT", root), redirect_stdout(output):
                 code = runner.main(["-j", "2", *arguments])
         return code, output.getvalue()
+
+    def test_report_preserves_child_results_and_status(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "results.json"
+            args = ("--report", str(path))
+            skip = "self.skipTest('needs <a> & b')"
+            code, _ = self.run_files(*args, a=skip, b="pass")
+            self.assertFalse(code)
+            results = json.loads(path.read_text())
+            self.assertIn("needs <a> & b", results["test_a.py"]["skips"][0])
+            self.assertEqual(results["test_b.py"]["exit_code"], 0)
+            self.assertIsNone(results["test_b.py"]["failure"])
+            self.assertGreater(results["test_b.py"]["seconds"], 0)
+
+            code, _ = self.run_files(
+                *args,
+                "--no-skips",
+                a=skip,
+                b="self.fail('x < y & z')",
+                c="import os; os._exit(7)",
+            )
+            self.assertTrue(code)
+            results = json.loads(path.read_text())
+            self.assertIn("tests were skipped", results["test_a.py"]["failure"])
+            self.assertIn("x < y & z", results["test_b.py"]["output"])
+            self.assertEqual(results["test_c.py"]["exit_code"], 7)
+            self.assertEqual(results["test_c.py"]["failure"], "exit code 7")
 
     def test_timeout_keeps_output_and_runs_sibling(self):
         body = "import time; print('waiting', flush=True); time.sleep(15)"
