@@ -17,6 +17,7 @@
 - `band_curvature` estimates the curvature tensor of an isolated band at Γ. ([#253](https://github.com/oakb1ack/caladan/issues/253))
 - `solve_leaky_te` estimates substrate leakage of a lossless vertical guide. ([#75](https://github.com/oakb1ack/caladan/issues/75))
 - `solve_far_field` includes refraction when given `structure`, and computes the lower beam with `surface="lower"`. ([#195](https://github.com/oakb1ack/caladan/issues/195)) ([#203](https://github.com/oakb1ack/caladan/issues/203))
+- `FarField.sidelobe_suppression` compares peak intensities inside and outside a main-lobe mask in dB. ([#261](https://github.com/oakb1ack/caladan/issues/261))
 - `solve_cell_field` computes Ex, Ey and Hz inside one cell. ([#102](https://github.com/oakb1ack/caladan/issues/102))
 - `track_finite_modes` follows the modes of finite cavities through a design sweep. ([#202](https://github.com/oakb1ack/caladan/issues/202))
 - `FarField.stokes` maps the polarization and collects light over a cone. ([#198](https://github.com/oakb1ack/caladan/issues/198))

@@ -1,6 +1,7 @@
 """Far field of a finite cavity in the exp(-i omega t) convention."""
 
 import math
+import warnings
 from dataclasses import dataclass
 from functools import cache
 
@@ -111,6 +112,33 @@ class FarField:
     def intensity(self) -> np.ndarray:
         """Total intensity |x|^2 + |y|^2 + |z|^2."""
         return abs(self.x) ** 2 + abs(self.y) ** 2 + abs(self.z) ** 2
+
+    def sidelobe_suppression(self, main: np.ndarray) -> float:
+        """Peak intensity inside main relative to the peak outside, in dB.
+
+        main is a boolean mask indexed by [theta_y, theta_x]. Both regions must
+        contain samples and the main peak must be positive. Equal peaks give
+        zero, a stronger outside peak gives a negative value and a dark outside
+        region gives infinity. Refine the grid to resolve the sampled peaks.
+        A peak on the window boundary warns that the window may truncate a lobe.
+        """
+        self._check_steps()
+        intensity = self.intensity
+        main = np.asarray(main)
+        if main.shape != intensity.shape or main.dtype != bool:
+            raise ValueError("main must be a boolean mask matching the intensity grid")
+        if main.all() or not main.any():
+            raise ValueError("main must include and exclude samples")
+        inside, outside = intensity[main].max(), intensity[~main].max()
+        _positive(inside, "main peak")
+        peaks = np.where(
+            main, intensity == inside, (intensity == outside) & (outside > 0)
+        )
+        if peaks[[0, -1]].any() or peaks[:, [0, -1]].any():
+            warnings.warn("a peak lies on the angle window boundary", stacklevel=2)
+        if outside == 0:
+            return math.inf
+        return 10 * (math.log10(inside) - math.log10(outside))
 
     def radiant_intensity(self, power: float = 1) -> np.ndarray:
         """Power per steradian through the surface of a mode that loses power in total.
