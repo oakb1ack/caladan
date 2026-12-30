@@ -33,7 +33,7 @@ jobs:
       - run: python tools/check.py
         env:
           RUFF_OUTPUT_FORMAT: github
-      # The runner's shellcheck changes with its image, so only actionlint's rules run.
+      # Why: The runner's shellcheck changes with its image, so only actionlint's rules run.
       - name: Check the workflows
         if: "!cancelled()"
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -shellcheck=
