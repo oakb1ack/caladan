@@ -7,6 +7,7 @@ code is 1 if a result differs from its record by more than its limit.
 import argparse
 import csv
 import io
+import json
 import math
 import subprocess
 import sys
@@ -14,7 +15,7 @@ import time
 import warnings
 from collections.abc import Callable
 from contextlib import redirect_stdout
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from benchmarks.cell_field import run as cell_field
@@ -472,6 +473,14 @@ def main(arguments=None) -> int:
         "SHA-256 of each reference to a new JSON file before computing. The revision "
         "leaves out uncommitted edits, and is null without a checkout",
     )
+    parser.add_argument(
+        "--json",
+        type=Path,
+        metavar="FILE",
+        help="write the largest change per quantity and comparison errors "
+        "to a new JSON file. Reference, current and recorded values retain their "
+        "text. Changes and limits are numbers or the strings nan, inf and -inf",
+    )
     args = parser.parse_args(arguments)
     names = args.names
     available = records()
@@ -485,9 +494,9 @@ def main(arguments=None) -> int:
         parser.error(f"unknown benchmark {', '.join(sorted(unknown))}")
 
     if args.list:
-        if args.checkpoint_dir is not None or args.manifest is not None:
+        if args.checkpoint_dir or args.manifest or args.json:
             parser.error(
-                "--list cannot be combined with --checkpoint-dir or --manifest"
+                "--list cannot be combined with --checkpoint-dir, --manifest or --json"
             )
         groups = {}
         for record in chosen:
@@ -543,7 +552,26 @@ def main(arguments=None) -> int:
         print(error)
     exceeded = sum(change.exceeds for change in changes)
     print(f"{exceeded} of {len(changes)} quantities exceed their limit")
-    return int(bool(exceeded or errors))
+    failed = bool(exceeded or errors)
+    if args.json:
+        rows = []
+        for change in changes:
+            row = asdict(change)
+            for key in ("change", "limit"):
+                if not math.isfinite(row[key]):
+                    row[key] = str(row[key])
+            rows.append(row | {"failed": change.exceeds})
+        try:
+            with args.json.open("x", encoding="utf-8") as output:
+                json.dump(
+                    {"changes": rows, "errors": errors, "failed": failed},
+                    output,
+                    allow_nan=False,
+                    indent=2,
+                )
+        except OSError as error:
+            parser.error(str(error))
+    return int(failed)
 
 
 if __name__ == "__main__":
