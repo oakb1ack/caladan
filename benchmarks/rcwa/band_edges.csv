@@ -159,6 +159,22 @@ ET,3.3,A,caladan,extrapolated,0.290981,9.657e+04,
 ET,3.3,B,caladan,extrapolated,0.291056,5.717e+05,
 ET,3.3,C,caladan,extrapolated,0.291658,5993,
 ET,3.3,D,caladan,extrapolated,0.291709,6448,
+ET thin,1.0,A,caladan,5,0.297085,2.859e+05,
+ET thin,1.0,B,caladan,5,0.297528,6.346e+07,
+ET thin,1.0,C,caladan,5,0.300914,679.8,
+ET thin,1.0,D,caladan,5,0.300977,674.3,
+ET thin,1.0,A,caladan,10,0.297252,1.74e+05,
+ET thin,1.0,B,caladan,10,0.297684,2.06e+07,
+ET thin,1.0,C,caladan,10,0.301073,630.6,
+ET thin,1.0,D,caladan,10,0.301180,622.8,
+ET thin,1.0,A,caladan,20,0.297360,1.3e+05,
+ET thin,1.0,B,caladan,20,0.297765,1.514e+07,
+ET thin,1.0,C,caladan,20,0.301149,608,
+ET thin,1.0,D,caladan,20,0.301283,599.2,
+ET thin,1.0,A,caladan,extrapolated,0.297471,1.006e+05,
+ET thin,1.0,B,caladan,extrapolated,0.297857,7.759e+06,
+ET thin,1.0,C,caladan,extrapolated,0.301241,582.7,
+ET thin,1.0,D,caladan,extrapolated,0.301410,572,
 CC,1.0,A,grcwa,49,0.294478,inf,2e-11
 CC,1.0,A,grcwa,101,0.294472,inf,4e-10
 CC,1.0,A,grcwa,197,0.294471,inf,9e-10
@@ -271,3 +287,19 @@ ET,3.3,C,grcwa,197,0.291646,6199,3e-05
 ET,3.3,D,grcwa,49,0.291685,7085,6e-04
 ET,3.3,D,grcwa,101,0.291689,7091,7e-04
 ET,3.3,D,grcwa,197,0.291691,7098,2e-04
+ET thin,1.0,A,grcwa,49,0.296990,5.031e+05,2e-09
+ET thin,1.0,A,grcwa,101,0.297088,3.496e+05,9e-10
+ET thin,1.0,A,grcwa,197,0.297182,2.371e+05,1e-09
+ET thin,1.0,A,grcwa,397,0.297261,1.799e+05,4e-09
+ET thin,1.0,B,grcwa,49,0.297559,4.788e+05,3e-05
+ET thin,1.0,B,grcwa,101,0.297515,5.486e+06,1e-06
+ET thin,1.0,B,grcwa,197,0.297619,2.581e+06,7e-06
+ET thin,1.0,B,grcwa,397,0.297688,7.842e+06,7e-08
+ET thin,1.0,C,grcwa,49,0.300638,856.6,1e-04
+ET thin,1.0,C,grcwa,101,0.300810,811.2,2e-04
+ET thin,1.0,C,grcwa,197,0.300904,786.7,3e-04
+ET thin,1.0,C,grcwa,397,0.300971,770.8,4e-04
+ET thin,1.0,D,grcwa,49,0.300653,854.1,1e-04
+ET thin,1.0,D,grcwa,101,0.300844,810.5,2e-04
+ET thin,1.0,D,grcwa,197,0.300966,789.9,4e-04
+ET thin,1.0,D,grcwa,397,0.301047,777.6,5e-04
