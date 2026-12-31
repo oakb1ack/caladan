@@ -153,6 +153,27 @@ def _is_new(mode: FiniteMode, found: list[FiniteMode]) -> bool:
     return outside > 0.1 * np.linalg.norm(v)
 
 
+def _is_found(start: FiniteMode, solved: list[FiniteMode]) -> bool:
+    """Tell whether a mode of a coarser grid is among those solved on a finer one."""
+    near = 0.01 * (1 + abs(start.value))
+    v = start.fields.ravel() / np.linalg.norm(start.fields)
+    # Why: Neighbors in a dense series overlap too, but by less than this. A mode of a
+    # Why: degenerate pair can look new, which only costs a solve.
+    return any(
+        abs(np.vdot(_sample(m, start.fields.shape[1:]), v)) > 0.98
+        for m in solved
+        if abs(m.value - start.value) < near
+    )
+
+
+def _fine_detuning(mode: FiniteMode) -> float:
+    """Estimate dropped_detuning on a fine grid from a coarse one."""
+    # Why: A wave with phase step θ per cell has the slope 2 tan(θ/2) in the averaged
+    # Why: differences of the solver, but changes by only 2 sin(θ/2) between cells.
+    y, x = (step / max(1 - step / 4, 1e-9) for step in mode._steps())
+    return mode._dropped(y, x)
+
+
 def _grid_errors(modes, before: list[FiniteMode]) -> tuple[float, ...]:
     """Estimate the error of each power loss from its change since a coarser grid."""
     # Why: The two grids split a degenerate pair differently, so match it as a whole.
@@ -261,7 +282,7 @@ def _refine(starts, coupling, length, grid, edges, maps, count, known):
     candidates = [
         m
         for m in starts
-        if m.roughness < 1.2 and m.dropped_detuning < 0.35 * m._allowance
+        if m.roughness < 1.2 and _fine_detuning(m) < 0.35 * m._allowance
     ]
     candidates.sort(key=lambda m: m.power_loss)
     found: list[FiniteMode] = []
@@ -275,6 +296,8 @@ def _refine(starts, coupling, length, grid, edges, maps, count, known):
             scale = last._allowance + abs(last.absorption_loss)
             if start.power_loss > last.power_loss + (0.1 if known else 0.2) * scale:
                 break
+        if known and _is_found(start, found + others):
+            continue
         # Why: In a dense series, too few neighbors leave gaps. Beyond a lone mode,
         # Why: they can be cell-to-cell modes, which take minutes to separate on a
         # Why: fine grid.

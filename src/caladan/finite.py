@@ -214,9 +214,13 @@ class FiniteMode:
         The equations hold only first derivatives, so they need this to be small
         against the loss that separates one mode from the next.
         """
+        return self._dropped(*self._steps())
+
+    def _dropped(self, y: float, x: float) -> float:
+        """Return dropped_detuning for given steps between cells."""
         if self.coupling.beta is None:
             raise ValueError("mode.coupling lacks beta; use solve_coupling")
-        (dx, dy), (y, x) = self._cell, self._steps()
+        dx, dy = self._cell
         return float((x / dx**2 + y / dy**2) / (2 * self.coupling.beta))
 
     @property

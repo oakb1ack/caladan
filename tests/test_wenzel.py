@@ -101,6 +101,10 @@ class ThresholdTests(unittest.TestCase):
         # Reference: Table III gives 1.5 /cm. Its coarse grid lowers it by 0.07 /cm.
         self.assertAlmostEqual(ours["margin_per_cm"], 1.57, delta=0.1)
 
+    def test_rounding_of_the_printed_matrix_splits_the_next_modes_of_ingap(self):
+        paper = thresholds.threshold("InGaP", 500, "averaged")
+        self.assertAlmostEqual(paper["margin_per_cm"], 1.57, delta=0.1)
+
 
 if __name__ == "__main__":
     unittest.main()

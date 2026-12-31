@@ -24,7 +24,7 @@ Thresholds and linewidths are for a side of 500 µm. The largest difference in a
 
 - The printed Rx and Ry blocks differ by up to 7 /cm for air, although symmetry requires them to be equal. This explains up to half of the largest difference. The rest is unexplained.
 - The paper scatters light once, so the comparison uses `repeated=False`. The default raises the diagonal for air from 761 to 959 /cm.
-- The paper's 20 × 20 grid is too coarse for the next InGaP mode. There Caladan's margin is 1.56 /cm. On the default grid, the paper's matrix gives 1.09 /cm, not 1.5.
+- The paper's 20 × 20 grid is too coarse for the next InGaP mode and gives Caladan 1.56 /cm. The default grid gives 1.09 /cm for the printed matrix, or 1.56 /cm with its x/y blocks averaged.
 - The paper's free-carrier losses are about 10% lower, because they lack the factor n_a/n_eff of its Eq. 70.
 - The paper leaves out spatial hole burning, so [hole_burning.csv](hole_burning.csv) has no published reference. It predicts that a second mode of the air device lases at 2.66 A for a side of 800 µm. With 42 instead of 28 sections this falls to 2.57 A.
 
