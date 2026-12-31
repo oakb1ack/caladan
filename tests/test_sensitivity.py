@@ -51,8 +51,11 @@ class SensitivityTests(unittest.TestCase):
                 found = cal.solve_sensitivities(
                     build, x, modes, step=1e-4 * x, cutoff=2
                 )
+                # Why: The error for the index is so small that rounding hides it at
+                # Why: smaller steps.
+                largest = (16e-3 if name == "index" else 4e-3) * x
                 errors = []
-                for step in (4e-3 * x, 2e-3 * x):
+                for step in (largest, largest / 2):
                     (low, a), (high, b) = (
                         self.periodic(build(x + s)) for s in (-step, step)
                     )
