@@ -1,12 +1,27 @@
-"""Relative permittivity harmonics for an illustrative square-lattice slab."""
+"""Translate a circular hole by a quarter period along +x.
+
+The Fourier convention exp(−i G·r) gives a phase factor exp(−i m π/2).
+The first x harmonic gains a factor of −i. The mean and y harmonic stay fixed.
+"""
+
+import cmath
 
 import caladan as cal
 
-gaas = cal.Material(name="GaAs", n=3.5)
-air = cal.Material(name="Air", n=1.0)
-hole = cal.Circle(radius=80e-9, material=air)
-slab = cal.Layer(material=gaas, thickness=150e-9, pattern=hole)
-structure = cal.Structure(lattice=cal.Lattice.square(period=295e-9), layers=[slab])
+a = 295e-9
+gaas = cal.Material("GaAs", 3.5)
+air = cal.Material("Air", 1.0)
 
-for m, n in [(0, 0), (1, 0), (1, 1)]:
-    print((m, n), structure.epsilon_fourier(layer=0, m=m, n=n))
+
+def slab(x):
+    hole = cal.Circle(70e-9, air, center=(x, 0))
+    return cal.Structure(cal.Lattice.square(a), [cal.Layer(gaas, 150e-9, pattern=hole)])
+
+
+before, after = slab(0), slab(a / 4)
+print("(m, n)   centered             shifted by a/4")
+for m, n in ((0, 0), (1, 0), (0, 1)):
+    original = before.epsilon_fourier(0, m, n)
+    shifted = after.epsilon_fourier(0, m, n)
+    print(f"({m}, {n})   {original: .6f}   {shifted: .6f}")
+    assert cmath.isclose(shifted / original, -1j if m == 1 else 1, abs_tol=1e-12)

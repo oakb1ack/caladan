@@ -9,6 +9,8 @@
 | `python examples/bragg.py` | Effective index, overlaps and field. |
 | `python examples/contact_modes.py` | Select by active overlap. |
 | `python examples/circular_hole.py` | Check the Fourier harmonics of a circular hole. |
+| `python examples/bragg.py` | Start here for effective index, layer overlaps and the vertical field. |
+| `python examples/circular_hole.py` | [Fourier phase](circular_hole.py) after a quarter-period shift. |
 | `python examples/algaas.py` | Find dispersive band edges with AlGaAs materials. |
 | `python examples/tabulated_index.py` | Bragg calculation with tabulated indices. |
 | `python examples/traced_hole.py` | Trace a synthetic micrograph and use the polygon in a calculation. |

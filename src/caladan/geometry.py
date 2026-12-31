@@ -649,6 +649,7 @@ class Structure:
         """Average ε(r) exp(-i G·r) over one cell, with G = m b1 + n b2.
 
         Liang's papers use the opposite sign. liang_indices converts the indices.
+        See examples/circular_hole.py for a quarter-period translation.
         """
         layer, m, n = index(layer), index(m), index(n)
         if not 0 <= layer < len(self._layers):
