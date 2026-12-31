@@ -14,6 +14,7 @@
 | `python examples/traced_hole.py` | Polygon from a micrograph. |
 | `python examples/double_lattice.py` | Displacement between two holes. |
 | `python examples/mirror_angles.py` | Mirror reflection versus angle. |
+| `python examples/mirror_delay.py` | Pulse delay in a stop band. |
 | `python examples/draw_structure.py structure.png` | Vertical mode and unit cell. |
 
 ## Compare modes and beams
