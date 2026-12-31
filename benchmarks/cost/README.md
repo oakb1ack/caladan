@@ -20,7 +20,7 @@ python -m benchmarks.cost.tolerance > tolerance.csv
 - Use 32 sections for this cavity. Check with 48.
 - `solve_coupling` stops at a relative residual of 1e-9. In [tolerance.csv](tolerance.csv), the lowest loss changes by less than one part per million for the three devices tested against a residual of 1e-13. At 1e-6 the change reaches 1%.
 - Reuse the coupling matrix across cavity sizes.
-- Four modes at 32 sections take 1228 ms, because the solver also searches for repeated eigenvalues.
+- Four modes with 32 sections take 1228 ms, because the solver also searches for repeated eigenvalues.
 
 The default call took 1314 ms before [#397](https://github.com/oakb1ack/caladan/pull/397), 717 ms before [#398](https://github.com/oakb1ack/caladan/pull/398) and 480 ms after it.
 
@@ -28,7 +28,7 @@ The default call took 1314 ms before [#397](https://github.com/oakb1ack/caladan/
 
 ## Report a slowdown
 
-Run this case on Linux at the last fast commit and the suspect commit, on the same idle machine with the same dependencies. Activate the editable install of each checkout.
+Run this on Linux at the last fast commit and the suspect commit, on the same idle machine with the same dependencies. Activate the editable install of each checkout.
 
 ```sh
 export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1
@@ -38,6 +38,6 @@ python -c 'import platform, numpy, scipy, caladan; print(platform.python_version
 python -m benchmarks.cost.run 10 16 32 1 1
 ```
 
-Include both outputs. Check that the module path points to each checkout. After the six case fields, the row gives three times in ms after one warmup, peak process memory in MiB, overlap and power loss (/m). Compare median times. Memory includes coupling assembly, which the timer excludes.
+Include both outputs and check that the module path points to each checkout. After the six case fields, the row gives three times in ms after one warmup, peak process memory in MiB, overlap and power loss (/m). Compare median times. Memory includes coupling assembly, which the timer excludes.
 
-Each run checks that the mode is resolved and its overlap with the 48-section reference exceeds 0.99. Compare power loss across revisions too.
+Each run checks that the mode is resolved and its overlap with the 48-section reference exceeds 0.99. Compare power loss too.
