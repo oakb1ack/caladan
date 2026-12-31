@@ -12,6 +12,7 @@
 
 ### Added
 
+- `FarField.overlap` and `FarField.gaussian` give the coupling of a beam into a Gaussian mode. ([#259](https://github.com/oakb1ack/caladan/issues/259))
 - `FiniteMode.edge_losses` gives the net power loss through each edge. ([#250](https://github.com/oakb1ack/caladan/issues/250))
 - `CarrierMap` splits `recombined` into `defect`, `radiative` and `auger`. ([#264](https://github.com/oakb1ack/caladan/issues/264))
 - `FarField.power_fraction` accepts a tilted collection axis on either surface. ([#258](https://github.com/oakb1ack/caladan/issues/258))
