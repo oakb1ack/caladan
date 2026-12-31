@@ -29,7 +29,7 @@
 | `python examples/near_gamma_bands.py` | Axial/diagonal bands. |
 | `python examples/spectrometer.py` | Resolve spectral lines. |
 | `python examples/band_curvature.py` | Curvature tensor of band A at Γ for two hole shapes. |
-| `python examples/track_modes.py` | Follow physical modes through a change in loss ranking. |
+| `python examples/track_modes.py` | Follow modes as loss ranking changes. |
 | `python examples/cell_field.py modes.png` | See the field inside one period. Omit the filename for text only. |
 | `python examples/far_field.py beams.png` | Compare hole shapes. Omit the filename for text. |
 | `python examples/circular_polarization.py` | S3 on both surfaces. |
@@ -42,9 +42,9 @@
 | `python examples/far_field.py beams.png` | Circular versus triangular holes. Omit filename for text. |
 | `python examples/cell_field.py modes.png` | Field inside one period. Omit the filename for text only. |
 | `python examples/far_field.py beams.png` | Compare circular and triangular holes. Omit the filename for text only. |
-| `python examples/polarization_winding.py` | Count turns of the polarization axis around the beam center. |
+| `python examples/polarization_winding.py` | Count turns of the polarization axis. |
 | `python examples/group_velocity.py` | Group velocity of band A near Γ. |
-| `python examples/refraction.py` | Compare collection with and without angle-dependent refraction. |
+| `python examples/refraction.py` | Collection with and without angle-dependent refraction. |
 
 ## Estimate threshold and output
 
@@ -59,6 +59,10 @@
 | `python examples/carriers.py` | Carrier density and current at threshold. |
 | `python examples/electrode.py` | Effect of electrode diameter on mode discrimination. |
 | `python examples/light_current.py` | Collected power versus current and numerical aperture. |
+| `python examples/carriers.py` | Carrier density and current at threshold. |
+| `python examples/electrode.py` | Mode discrimination versus electrode diameter. |
+| `python examples/length_series.py` | Limits of inferring edge loss from cavity length. |
+| `python examples/light_current.py` | Power leaving each surface as current increases. |
 
 ## Longer studies
 
