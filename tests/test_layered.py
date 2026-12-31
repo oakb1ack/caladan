@@ -98,7 +98,8 @@ class LayeredTests(unittest.TestCase):
             size = np.linalg.norm(lost, 2)
             with self.subTest(cap=cap is not None):
                 if cap is None:
-                    self.assertLess(np.linalg.norm(absorbed, 2), 1e-11 * size)
+                    # Why: solve_coupling stops at a relative residual of 1e-9.
+                    self.assertLess(np.linalg.norm(absorbed, 2), 5e-9 * size)
                 else:
                     self.assertGreater(np.linalg.eigvalsh(absorbed)[-1], 0.01 * size)
                     self.assertGreater(np.linalg.eigvalsh(absorbed)[0], -1e-9 * size)

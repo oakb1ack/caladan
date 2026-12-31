@@ -7,7 +7,7 @@ from dataclasses import dataclass
 import numpy as np
 from scipy.constants import c
 
-from .coupling import solve_coupling
+from .coupling import _couple
 from .finite import FiniteMode
 from .geometry import Structure, _positive
 from .mode import solve_bragg
@@ -15,6 +15,8 @@ from .periodic import PeriodicMode
 
 # Why: Modes this close, relative to the coupling, count as one degenerate group.
 CLOSE = 1e-6
+# Why: A small step divides the error of the coupling matrices by a small number.
+TOLERANCE = 1e-12
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,10 +64,10 @@ def solve_sensitivities(
     structure = device(value)
     reference = solve_bragg(structure, mode=settings.get("mode"))
     settings = {**settings, "mode": reference.order}
-    matrix = solve_coupling(structure, **settings).total
+    matrix = _couple(structure, TOLERANCE, 4, **settings).total
     sides = [device(value + s) for s in (-step, step)]
     low, high = (solve_bragg(side, mode=reference.order) for side in sides)
-    matrices = [solve_coupling(side, **settings).total for side in sides]
+    matrices = [_couple(side, TOLERANCE, 4, **settings).total for side in sides]
     change = (matrices[1] - matrices[0]) / (2 * step)
     bragg = (high.omega - low.omega) / (2 * step)
     group = (high.group_index - low.group_index) / (2 * step)
