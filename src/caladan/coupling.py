@@ -40,7 +40,8 @@ class Coupling:
     upward and downward are Hermitian matrices for the emitted power: waves v lose
     v†·upward·v / v†v through the top, in inverse metres. Light that radiation
     takes from the waves but the layers absorb is in neither. Without these
-    matrices, half of the radiation leaves on each side.
+    matrices, half of the radiation leaves on each side. cladding is the larger
+    refractive index of the two outer media.
     """
 
     direct: np.ndarray
@@ -55,6 +56,7 @@ class Coupling:
     downward: np.ndarray | None = None
     lower_waves: np.ndarray | None = None
     repeated: np.ndarray | None = None
+    cladding: float | None = None
 
     @property
     def higher(self) -> np.ndarray:
@@ -359,6 +361,7 @@ def _solve_coupling(
         upward,
         downward,
         lower_waves,
+        cladding=max(m.epsilon.real for m in (exterior.lower, exterior.upper)) ** 0.5,
     )
     tm = _tm_modes(structure, ref, films, coefficients, beta)
     if not repeated or not cutoff or zero_contrast:

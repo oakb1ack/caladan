@@ -396,20 +396,19 @@ def _slopes(sides, nx: int, ny: int) -> np.ndarray:
     return np.repeat([nx * scale / x, ny * scale / y], 2 * nx * ny)
 
 
+def _second(count: int, side: float):
+    """Return −∂² between two sides where the field is zero, in m⁻²."""
+    ends = np.full(count, 2.0)
+    # Why: The field is zero at the side, half a cell beyond the outer cell center.
+    ends[[0, -1]] = 3
+    others = -np.ones(count - 1)
+    return sparse.diags([ends, others, others], [0, 1, -1]) * (count / side) ** 2
+
+
 def _spreading(sides, nx: int, ny: int):
     """Return −∂² of each wave across its direction, in m⁻²."""
-
-    def second(count, side):
-        ends = np.full(count, 2.0)
-        # Why: The field is zero at the side, half a cell beyond the outer cell center.
-        ends[[0, -1]] = 3
-        rows = sparse.diags(
-            [ends, -np.ones(count - 1), -np.ones(count - 1)], [0, 1, -1]
-        )
-        return rows * (count / side) ** 2
-
-    along_x = sparse.kron(second(ny, sides[1]), sparse.eye(nx))
-    along_y = sparse.kron(sparse.eye(ny), second(nx, sides[0]))
+    along_x = sparse.kron(_second(ny, sides[1]), sparse.eye(nx))
+    along_y = sparse.kron(sparse.eye(ny), _second(nx, sides[0]))
     return sparse.block_diag([along_x, along_x, along_y, along_y], format="csr")
 
 

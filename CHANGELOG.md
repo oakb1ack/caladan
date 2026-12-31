@@ -13,6 +13,7 @@
 ### Added
 
 - `solve_finite` includes the sideways spreading of light with `spreading=True`. ([#176](https://github.com/oakb1ack/caladan/issues/176))
+- `solve_lasing` accepts `spreading=True` too, and then compares the lasing mode with modes that emit at an angle. ([#176](https://github.com/oakb1ack/caladan/issues/176))
 - `FiniteMode.edge_losses` gives the net power loss through each edge. ([#250](https://github.com/oakb1ack/caladan/issues/250))
 - `CarrierMap` splits `recombined` into `defect`, `radiative` and `auger`. ([#264](https://github.com/oakb1ack/caladan/issues/264))
 - `FarField.power_fraction` accepts a tilted collection axis on either surface. ([#258](https://github.com/oakb1ack/caladan/issues/258))

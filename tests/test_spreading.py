@@ -97,7 +97,59 @@ class SpreadingTests(unittest.TestCase):
             mode.power_loss, cal.solve_lasing(terms, 70e-6).modes[0].power_loss
         )
 
+    def test_lasing_mode_of_the_film(self):
+        guide = compare.device()
+        terms = cal.solve_coupling(guide)
+        band = cal.solve_periodic(terms, cal.solve_bragg(guide))[0]
+        settings = {"sections": 40, "target": band.detuning * 70e-6, "spreading": True}
+        (expected,) = cal.solve_finite(terms, 70e-6, **settings)
+        first = cal.solve_lasing(terms, 70e-6, spreading=True).modes[0]
+        self.assertAlmostEqual(abs(first.value - expected.value), 0, delta=1e-6)
+
+    def test_tilted_loss_of_uncoupled_waves(self):
+        # Reference: A wave between two mirrors r loses 2 ln(1/r) / L at any tilt.
+        terms = cal.Coupling(ZERO, ZERO, beta=2e7)
+        for sides in ((200e-6, 300e-6), (300e-6, 200e-6)):
+            result = cal.solve_lasing(
+                terms, sides, reflectivity=(0.8, 0.8, 0.5, 0.5), spreading=True
+            )
+            expected = min(
+                2 * math.log(1 / r) / s for r, s in zip((0.8, 0.5), sides, strict=True)
+            )
+            self.assertAlmostEqual(result.tilted_loss / expected, 1, delta=1e-4)
+
+    def test_tilted_loss_against_the_full_cavity(self):
+        terms = cal.solve_coupling(structure("ET"))
+        length = 150e-6
+        with self.assertWarnsRegex(UserWarning, "would lase next"):
+            result = cal.solve_lasing(terms, length, spreading=True)
+        self.assertAlmostEqual(
+            result.margin, result.tilted_loss - result.modes[0].power_loss
+        )
+        # Why: The modes with six to eight periods lie near this detuning.
+        modes = cal.solve_finite(
+            terms,
+            length,
+            sections=(64, 28),
+            target=(5.5e3 - 0.5j * result.tilted_loss) * length,
+            count=8,
+            spreading=True,
+        )
+        power = [np.sum(abs(np.fft.fft(m.fields)) ** 2, axis=(0, 1)) for m in modes]
+        tilted = [
+            m.power_loss
+            for m, p in zip(modes, power, strict=True)
+            if 5 <= min(np.argmax(p), 64 - np.argmax(p)) <= 8
+        ]
+        self.assertAlmostEqual(result.tilted_loss / min(tilted), 1, delta=0.03)
+
+    def test_lasing_without_spreading_has_no_tilted_loss(self):
+        terms = cal.solve_coupling(structure("ET"))
+        self.assertIsNone(cal.solve_lasing(terms, 150e-6).tilted_loss)
+
     def test_missing_beta(self):
+        with self.assertRaisesRegex(ValueError, "beta"):
+            cal.solve_lasing(cal.Coupling(ZERO, ZERO), 1e-4, spreading=True)
         with self.assertRaisesRegex(ValueError, "beta"):
             cal.solve_finite(
                 cal.Coupling(ZERO, ZERO), 1e-4, sections=8, target=-1j, spreading=True

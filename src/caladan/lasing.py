@@ -17,9 +17,11 @@ from .finite import (
     _faces,
     _lengths,
     _scale,
+    _second,
     _sections,
     _shift,
     _slopes,
+    _spreading,
     _upstream,
     solve_finite,
 )
@@ -29,6 +31,13 @@ from .mode import BraggReference, _require_structure, _require_wavenumber
 # Why: The full spectrum on this grid takes under a second and resolves four periods.
 COARSE = 14
 SECTIONS = 28
+# Why: From five periods across the cavity, the strips of _tilted_loss give the loss of
+# Why: most modes within a few percent. Below, they miss light that leaves at the sides.
+PERIODS = 5
+# Why: Five periods need 40 sections for eight cells per period.
+FINE_SECTIONS = 40
+# Why: benchmarks/rcwa finds the loss of tilted bands up to two times too low above it.
+LARGEST_TILT = 0.02
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -37,15 +46,27 @@ class LasingModes:
 
     grid_errors estimates the error of each power loss from the finite number of
     sections, in inverse metres. For a pair of sections it uses the smaller one.
+
+    tilted_loss is the lowest power loss of the modes that vary faster than those in
+    modes, and emit at an angle. It is infinite if the model holds for none of them,
+    and None without spreading.
     """
 
     modes: tuple[FiniteMode, ...]
     grid_errors: tuple[float, ...]
+    tilted_loss: float | None = None
 
     @property
     def margin(self) -> float:
-        """Extra power loss of the second mode, in inverse metres."""
-        return self.modes[1].power_loss - self.modes[0].power_loss
+        """Extra power loss of the next mode, in inverse metres.
+
+        The next mode is the second one or a tilted one. The margin is negative if a
+        tilted mode lases before the first.
+        """
+        rivals = [self.modes[1].power_loss]
+        if self.tilted_loss is not None:
+            rivals.append(self.tilted_loss)
+        return min(rivals) - self.modes[0].power_loss
 
 
 @dataclass(frozen=True, slots=True)
@@ -98,9 +119,12 @@ def _confinement(structure: Structure, reference: BraggReference) -> float:
     return confinement
 
 
-def _spectrum(coupling: Coupling, length, edges, shift) -> list[FiniteMode]:
+def _spectrum(
+    coupling: Coupling, length, edges, shift, spreading=False
+) -> list[FiniteMode]:
     """Return every mode on the coarse grid."""
     n = COARSE
+    beta = coupling.beta
     # Why: With lossless mirrors, a mode that alternates from face to face has an
     # Why: infinite detuning. This keeps it finite and far away.
     edges = edges * (1 - 1e-9)
@@ -111,6 +135,9 @@ def _spectrum(coupling: Coupling, length, edges, shift) -> list[FiniteMode]:
     operator += np.diag(_scale(length) * np.tile(shift.ravel(), 4))
     # Reference: Liang 2012 Eqs. 21-22, solved for the cell averages.
     operator -= 2j * slopes * solve(identity + upstream, identity - upstream)
+    if spreading and beta is not None:
+        spread = _spreading(_lengths(length), n, n).toarray()
+        operator += _scale(length) / (2 * beta) * spread
     values, vectors = eig(operator)
     faces = solve((identity + upstream) / 2, vectors)
     return [
@@ -122,6 +149,7 @@ def _spectrum(coupling: Coupling, length, edges, shift) -> list[FiniteMode]:
             length,
             coupling,
             shift,
+            spreading,
         )
         for value, v, f in zip(values, vectors.T, faces.T, strict=True)
     ]
@@ -209,6 +237,7 @@ def solve_lasing(
     reflectivity: complex | tuple[complex, ...] = 0,
     detuning=0.0,
     loss=0.0,
+    spreading: bool = False,
 ) -> LasingModes:
     """Find the count resolved modes with the lowest loss on a finite cavity.
 
@@ -228,19 +257,29 @@ def solve_lasing(
     Between band-edge modes and cell-to-cell modes lies a gradual series, so the
     limit in FiniteMode.resolved can decide which modes are returned. A warning says
     if a limit 20% higher or lower would change the lasing mode.
+
+    spreading=True includes the sideways spreading of light, as in solve_finite. The
+    result then holds the modes with up to five periods across the cavity, and the grid
+    starts at 40 sections. Faster modes emit at an angle. Their lowest power loss is in
+    tilted_loss, with a warning if one competes with the lasing mode. It comes from
+    strips that are infinite along the tilt, with the average of detuning and loss
+    there. Tilts beyond 0.02 · 2π/a, or where light enters a cladding, are left out.
     """
     _lengths(length)
     count = _integer(count, "count", 2, 20)
-    grid = _sections(SECTIONS if sections is None else sections, 20)
+    if spreading and coupling.beta is None:
+        raise ValueError("spreading needs beta; use solve_coupling")
+    start = FINE_SECTIONS if spreading else SECTIONS
+    grid = _sections(start if sections is None else sections, 20)
     edges = _edges(reflectivity)
     shift = _shift(detuning, loss, COARSE, COARSE)
-    seen = before = _spectrum(coupling, length, edges, shift)
-    maps = {"detuning": detuning, "loss": loss}
+    seen = before = _spectrum(coupling, length, edges, shift, spreading)
+    maps = {"detuning": detuning, "loss": loss, "spreading": spreading}
     for attempt in range(4):
         # Why: After the first pass, the modes are known on a grid of similar size.
         seen = _refine(seen, coupling, length, grid, edges, maps, count, attempt > 0)
-        found = [m for m in seen if m.resolved]
-        rough = [m for m in seen if m._is_slow() and not m.resolved]
+        found = [m for m in seen if _is_wanted(m) and m.resolved]
+        rough = [m for m in seen if _is_wanted(m) and not m.resolved]
         # Why: More sections cannot change the result once count modes lose less.
         if len(found) >= count:
             rough = [m for m in rough if m.power_loss < found[count - 1].power_loss]
@@ -261,6 +300,17 @@ def solve_lasing(
     if len(found) < count:
         raise RuntimeError(f"found fewer than {count} resolved modes")
     modes = tuple(found[:count])
+    if spreading:
+        tilted, tilt = _tilted_loss(coupling, length, edges, detuning, loss)
+        result = LasingModes(modes, _grid_errors(modes, before), tilted)
+        if tilted < modes[1].power_loss:
+            effect = "lase first" if result.margin < 0 else "lase next"
+            warnings.warn(
+                f"a mode tilted by {tilt} has a power loss of {tilted:.4g} "
+                f"per metre and would {effect}. It emits at an angle",
+                stacklevel=2,
+            )
+        return result
     # Why: The limit is a judgment, so say if one 20% away changes the lasing mode.
     if not modes[0]._is_slow(0.2) or any(
         m._is_slow(0.3) and not m._is_slow() and m.power_loss < modes[0].power_loss
@@ -275,15 +325,88 @@ def solve_lasing(
     return LasingModes(modes, _grid_errors(modes, before))
 
 
+def _is_wanted(mode: FiniteMode, periods: int = PERIODS) -> bool:
+    """Tell whether solve_lasing looks for modes that vary as fast as this one."""
+    if not mode.spreading:
+        return mode._is_slow()
+    # Why: A slow mode can pick up a little of a very fast one of equal frequency, so
+    # Why: this asks where most of the power is and not for the mean variation.
+    power = abs(np.fft.fft2(mode.fields)) ** 2
+    y, x = (abs(np.fft.fftfreq(n, 1 / n)) <= periods for n in power.shape[1:])
+    return bool(power[:, y][:, :, x].sum() > 0.5 * power.sum())
+
+
+def _tilted_loss(coupling, length, edges, detuning, loss) -> tuple[float, str]:
+    """Return the lowest power loss among fast modes, and a description of its tilt.
+
+    A mode with many periods along one side is close to that of a strip, which has a
+    Bloch wavevector along that side and ends at the two others.
+    """
+    assert coupling.beta is not None
+    n = SECTIONS
+    beta = coupling.beta
+    limit = LARGEST_TILT
+    if coupling.cladding is not None and coupling.wavenumber is not None:
+        # Why: A wave tilted backwards is slower, and enters the cladding from here.
+        limit = min(limit, 1 - coupling.cladding * coupling.wavenumber / beta)
+    sides = _lengths(length)
+    shift = _shift(detuning, loss, n, n)
+    left, right, lower, upper = edges * (1 - 1e-9)
+    identity = np.eye(n)
+    best = math.inf, ""
+    pairs = (left, right), (lower, upper)
+    for axis, ends in enumerate(pairs[::-1]):
+        # Why: A wave along the tilt leaves at the ends that the strip lacks.
+        product = abs(np.prod(pairs[axis]))
+        escape = -math.log(product) / sides[axis] if product else math.inf
+        # Why: The waves of the strip travel along the other side, between its ends.
+        side = sides[1 - axis]
+        local = np.diag(shift.mean(axis=1 - axis))
+        upstream = np.zeros((2 * n, 2 * n), complex)
+        upstream[:n, :n] = np.eye(n, k=-1)
+        upstream[n:, n:] = np.eye(n, k=1)
+        upstream[0, n], upstream[-1, n - 1] = ends
+        both = np.eye(2 * n)
+        travel = -2j * n / side * solve(both + upstream, both - upstream)
+        second = _second(n, side).toarray()
+        guided, crossing = ((2, 3), (0, 1)) if axis == 0 else ((0, 1), (2, 3))
+        base = np.kron(coupling.total, identity) + np.kron(np.eye(4), local)
+        for i, wave in enumerate(guided):
+            for j, other in enumerate(guided):
+                part = travel[i * n : (i + 1) * n, j * n : (j + 1) * n]
+                base[wave * n : (wave + 1) * n, other * n : (other + 1) * n] += part
+        for wave in crossing:
+            block = slice(wave * n, (wave + 1) * n)
+            base[block, block] += second / (2 * beta)
+        first, last = math.tau * PERIODS / sides[axis], limit * beta
+        if first > last:
+            continue
+        # Why: The loss changes smoothly with the tilt, so a few points find its minimum.
+        for q in np.geomspace(first, last, 24):
+            tilt = np.zeros(4)
+            tilt[list(guided)] = q**2 / (2 * beta)
+            tilt[list(crossing)] = q, -q
+            values, vectors = eig(base + np.kron(np.diag(tilt), identity))
+            power = np.sum(abs(vectors.reshape(4, n, -1)) ** 2, axis=1)
+            along = power[list(crossing)].sum(axis=0) > 0.5 * power.sum(axis=0)
+            losses = np.where(along, escape, 0) - 2 * values.imag
+            best = min(
+                best, (float(losses.min()), f"{q / beta:.3f} · 2π/a along {'xy'[axis]}")
+            )
+    return best
+
+
 def _refine(starts, coupling, length, grid, edges, maps, count, known):
     """Solve the candidates on a finer grid and return all modes by power loss."""
+
     # Why: The coarse grid makes a valid mode look rougher, so only the size of the
     # Why: dropped detuning can rule it out here, with room for the grid error.
-    candidates = [
-        m
-        for m in starts
-        if m.roughness < 1.2 and _fine_detuning(m) < 0.35 * m._allowance
-    ]
+    def is_candidate(m):
+        if m.spreading:
+            return _is_wanted(m, PERIODS + 1)
+        return m.roughness < 1.2 and _fine_detuning(m) < 0.35 * m._allowance
+
+    candidates = [m for m in starts if is_candidate(m)]
     candidates.sort(key=lambda m: m.power_loss)
     found: list[FiniteMode] = []
     others: list[FiniteMode] = []
@@ -312,7 +435,7 @@ def _refine(starts, coupling, length, grid, edges, maps, count, known):
             reflectivity=tuple(edges),
             **maps,
         ):
-            group = found if mode.resolved else others
+            group = found if mode.resolved and _is_wanted(mode) else others
             if _is_new(mode, group):
                 group.append(mode)
     return sorted(found + others, key=lambda m: m.power_loss)
