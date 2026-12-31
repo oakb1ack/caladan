@@ -6,10 +6,11 @@
 
 | Command | What to look for |
 |---|---|
-| `python examples/bragg.py` | Start here for effective index, layer overlaps and the vertical field. |
+| `python examples/bragg.py` | Effective index, overlaps and field. |
+| `python examples/contact_modes.py` | Select by active overlap. |
 | `python examples/circular_hole.py` | Check the Fourier harmonics of a circular hole. |
 | `python examples/algaas.py` | Find dispersive band edges with AlGaAs materials. |
-| `python examples/tabulated_index.py` | Use tabulated optical constants in a dispersive Bragg calculation. |
+| `python examples/tabulated_index.py` | Bragg calculation with tabulated indices. |
 | `python examples/traced_hole.py` | Trace a synthetic micrograph and use the polygon in a calculation. |
 | `python examples/double_lattice.py` | Vary the displacement between two holes and inspect feedback. |
 | `python examples/draw_structure.py structure.png` | Draw the vertical mode and unit cell. Requires Matplotlib. |
