@@ -23,6 +23,7 @@
 - `solve_far_field` includes refraction when given `structure`, and computes the lower beam with `surface="lower"`. ([#195](https://github.com/oakb1ack/caladan/issues/195)) ([#203](https://github.com/oakb1ack/caladan/issues/203))
 - `solve_cell_field` computes Ex, Ey and Hz inside one cell. ([#102](https://github.com/oakb1ack/caladan/issues/102))
 - `track_finite_modes` follows the modes of finite cavities through a design sweep. ([#202](https://github.com/oakb1ack/caladan/issues/202))
+- `FarField.angular_moments` reports the angular centroid, covariance, principal widths and orientation. ([#260](https://github.com/oakb1ack/caladan/issues/260))
 - `FarField.stokes` maps the polarization and collects light over a cone. ([#198](https://github.com/oakb1ack/caladan/issues/198))
 - `write_gds` exports the holes of a finite cavity. ([#200](https://github.com/oakb1ack/caladan/issues/200))
 - `Circle.outline` and `Ellipse.outline` take the number of points. ([#200](https://github.com/oakb1ack/caladan/issues/200))

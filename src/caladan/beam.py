@@ -80,6 +80,21 @@ class Stokes:
 
 
 @dataclass(frozen=True, slots=True, eq=False)
+class BeamMoments:
+    """Angular centroid (x, y) in radians and 2 by 2 covariance in radians squared.
+
+    widths are the major and minor standard deviations in radians. orientation
+    measures the major axis from +x toward +y in radians modulo π. It is NaN
+    when the two variances coincide to rounding.
+    """
+
+    centroid: np.ndarray
+    covariance: np.ndarray
+    widths: tuple[float, float]
+    orientation: float
+
+
+@dataclass(frozen=True, slots=True, eq=False)
 class FarField:
     """Complex Ex, Ey and Ez on a grid of deflection angles in radians.
 
@@ -267,6 +282,37 @@ class FarField:
         area = (np.array(self.spread) * deviation) ** 2 - np.square(self.covariance)
         x, y = 4 * math.pi * np.sqrt(area)
         return float(x), float(y)
+
+    def angular_moments(self) -> BeamMoments:
+        """Power-weighted moments of (theta_x, theta_y) over the sampled window.
+
+        Integrate intensity over solid angle on the whole angular grid, in device
+        coordinates on either surface. Extending the window can change the widths,
+        especially for a hard aperture. A dark window raises ValueError.
+        """
+        self._check_steps()
+        density = self.intensity * self._solid()
+
+        def integral(values):
+            return trapezoid(trapezoid(values * density, self.theta_x), self.theta_y)
+
+        total = integral(1)
+        _positive(total, "power in the angle window")
+        x, y = self.theta_x, self.theta_y[:, None]
+        centroid = np.array([integral(x), integral(y)]) / total
+        dx, dy = x - centroid[0], y - centroid[1]
+        cross = integral(dx * dy)
+        covariance = (
+            np.array([[integral(dx**2), cross], [cross, integral(dy**2)]]) / total
+        )
+        variances, axes = np.linalg.eigh(covariance)
+        minor, major = np.sqrt(np.maximum(variances, 0))
+        orientation = math.nan
+        if variances[1] - variances[0] > 32 * np.finfo(float).eps * variances[1]:
+            orientation = math.atan2(axes[1, 1], axes[0, 1]) % math.pi
+        return BeamMoments(
+            centroid, covariance, (float(major), float(minor)), orientation
+        )
 
     def _check_steps(self) -> None:
         """Raise if the angle steps cannot resolve the diffraction limit."""
