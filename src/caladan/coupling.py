@@ -2,6 +2,7 @@
 
 import math
 import warnings
+from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from functools import cache
 from itertools import product
@@ -11,7 +12,7 @@ from scipy.constants import c
 from scipy.special import roots_legendre
 
 from .geometry import Material, Structure, _integer
-from .mode import _Guide, _normalize, _solve_bragg
+from .mode import BraggReference, _Guide, _normalize, _solve_bragg
 from .scattering import BASIC, _Scattering
 from .stack import _Stack
 
@@ -271,111 +272,217 @@ def _solve_coupling(
     if not reflections and len(films) > 1:
         raise ValueError("reflections=False requires exactly one patterned layer")
 
-    @cache
-    def coefficients(m, n):
-        """Fourier coefficient of the permittivity of every patterned film."""
-        return np.array([structure.epsilon_fourier(i, m, n) for i in films])
-
+    # Why: Every warning is raised from here, because stacklevel counts the calls.
     ref = _solve_bragg(structure, mode, stacklevel=stacklevel)
-    k = ref.omega / c
-    exterior = _transparent(structure)
-    vertical = _Stack.build(exterior, math.tau / k)
+    problem = _Problem.build(structure, films, ref, order, reflections)
     if not reflections:
-        _check_reflections(vertical, films[0], stacklevel)
-    beta = math.tau / math.hypot(*structure.lattice.a1)
-    scale = -(k**2) / (2 * beta)
-    overlaps = np.array([ref.overlaps[i + 1] for i in films])
+        _check_reflections(problem.vertical, films[0], stacklevel)
+    coupling = _scatter_once(problem, cutoff, extrapolate)
+    tm = _tm_modes(structure, ref, films, problem.coefficients, problem.beta)
+    if repeated and cutoff and not problem.zero_contrast:
+        coupling, matrix = _scatter_repeatedly(
+            problem, coupling, cutoff, extrapolate, tolerance
+        )
+        _check_guidance(
+            matrix, ref.effective_index, problem.exterior, problem.beta, stacklevel
+        )
+    _check_tm(coupling.total, tm, ref, stacklevel)
+    return coupling
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class _Problem:
+    """Patterned films and the guided mode that they couple.
+
+    coefficients(m, n) gives the Fourier coefficient of the permittivity of every
+    patterned film. vertical holds the waves that travel straight up and down.
+    """
+
+    structure: Structure
+    exterior: Structure
+    films: list[int]
+    ref: BraggReference
+    order: int
+    reflections: bool
+    coefficients: Callable[[int, int], np.ndarray]
+    vertical: _Stack
+    profiles: list[_Profile]
+
+    @classmethod
+    def build(cls, structure, films, ref, order, reflections):
+        @cache
+        def coefficients(m, n):
+            return np.array([structure.epsilon_fourier(i, m, n) for i in films])
+
+        exterior = _transparent(structure)
+        vertical = _Stack.build(exterior, math.tau / (ref.omega / c))
+        profiles = [_Profile.build(ref.mode, structure.layers, i, order) for i in films]
+        return cls(
+            structure,
+            exterior,
+            films,
+            ref,
+            order,
+            reflections,
+            coefficients,
+            vertical,
+            profiles,
+        )
+
+    @property
+    def k(self) -> float:
+        return self.ref.omega / c
+
+    @property
+    def beta(self) -> float:
+        return math.tau / math.hypot(*self.structure.lattice.a1)
+
+    @property
+    def scale(self) -> float:
+        """Factor from an overlap with the permittivity to a coupling."""
+        return -(self.k**2) / (2 * self.beta)
+
+    @property
+    def average(self) -> np.ndarray:
+        """Mean permittivity of each film."""
+        return self.coefficients(0, 0).real
+
+    @property
+    def overlaps(self) -> np.ndarray:
+        """Share of the guided mode in each film."""
+        return np.array([self.ref.overlaps[i + 1] for i in self.films])
+
+    @property
+    def outward(self) -> np.ndarray:
+        """Vertical wavenumbers of the light that leaves the top and the bottom."""
+        if self.reflections:
+            return self.vertical.q[[-1, 0]].real
+        return np.full(2, self.k * math.sqrt(self.average[0]))
+
+    @property
+    def zero_contrast(self) -> bool:
+        layers = self.structure.layers
+        return all(
+            hole.material.epsilon == layers[i].material.epsilon
+            for i in self.films
+            for hole in layers[i].holes
+        )
+
+
+def _scatter_once(problem: _Problem, cutoff: int, extrapolate: bool) -> Coupling:
+    """Couple the guided waves through light that scatters once on the way."""
+    beta, coefficients = problem.beta, problem.coefficients
     direct = np.zeros((4, 4), complex)
     for row, (m, n) in enumerate(BASIC):
-        direct[row, row ^ 1] = scale * (overlaps @ coefficients(2 * m, 2 * n))
-    layers = structure.layers
-    average = coefficients(0, 0).real
-    profiles = [_Profile.build(ref.mode, layers, i, order) for i in films]
+        opposite = coefficients(2 * m, 2 * n)
+        direct[row, row ^ 1] = problem.scale * (problem.overlaps @ opposite)
+    radiation, waves, lower_waves = _radiate(problem)
+    # Why: The Poynting flux q|E|^2 over the guided flux beta gives inverse metres.
+    upward, downward = (
+        _power(q / beta, emitted)
+        for q, emitted in zip(problem.outward, (waves, lower_waves), strict=True)
+    )
+    orders = _higher_orders(problem, cutoff)
+    return Coupling(
+        direct,
+        radiation,
+        orders,
+        waves,
+        problem.k,
+        beta,
+        _tail(orders, cutoff) if extrapolate else None,
+        problem.ref.absorption_loss / 2,
+        upward,
+        downward,
+        lower_waves,
+    )
 
-    green, above, below = _green(vertical, profiles, k**2 * average, reflections)
-    radiation = np.zeros_like(direct)
+
+def _radiate(problem: _Problem):
+    """Return the coupling through vertical light, and what leaves above and below."""
+    k, coefficients = problem.k, problem.coefficients
+    green, above, below = _green(
+        problem.vertical,
+        problem.profiles,
+        k**2 * problem.average,
+        problem.reflections,
+    )
+    radiation = np.zeros((4, 4), complex)
     for start, (m, n) in enumerate(((1, 0), (0, 1))):
         out = np.array([coefficients(m, n), coefficients(-m, -n)])
         pair = slice(2 * start, 2 * start + 2)
-        radiation[pair, pair] = scale * k**2 * out @ green @ out[::-1].T
+        radiation[pair, pair] = problem.scale * k**2 * out @ green @ out[::-1].T
 
-    if reflections:
-        outward = vertical.q[[-1, 0]].real
-    else:
-        outward = np.full(2, k * math.sqrt(average[0]))
     # Reference: Liang 2012 thesis Eqs. 3.20a-3.20b, outgoing Green function.
     waves, lower_waves = np.zeros((2, 2, 4), complex)
     for amplitudes, emitted in ((above, waves), (below, lower_waves)):
         for row, pair, (m, n) in ((0, slice(2, 4), (0, 1)), (1, slice(0, 2), (1, 0))):
             sources = np.array([coefficients(-m, -n), coefficients(m, n)])
             emitted[row, pair] = k**2 * sources @ amplitudes
-    # Why: The Poynting flux q|E|^2 over the guided flux beta gives inverse metres.
-    upward, downward = (
-        _power(q / beta, emitted)
-        for q, emitted in zip(outward, (waves, lower_waves), strict=True)
-    )
+    return radiation, waves, lower_waves
+
+
+def _higher_orders(problem: _Problem, cutoff: int) -> dict[tuple[int, int], np.ndarray]:
+    """Return the coupling through each evanescent order up to the cutoff."""
+    k, beta, average = problem.k, problem.beta, problem.average
+    coefficients = problem.coefficients
 
     @cache
     def transverse(radius2):
         along = radius2 * beta**2
         if along <= k**2 * average.max():
             raise ValueError("higher orders must be evanescent in the patterned film")
-        stack = _Stack.build(exterior, math.tau / k, math.sqrt(along))
-        return k**2 * _green(stack, profiles, k**2 * average - along, reflections)[0]
+        stack = _Stack.build(problem.exterior, math.tau / k, math.sqrt(along))
+        squares = k**2 * average - along
+        return k**2 * _green(stack, problem.profiles, squares, problem.reflections)[0]
 
-    longitudinal = np.diag(-overlaps / coefficients(0, 0))
-    zero_contrast = all(
-        hole.material.epsilon == layers[i].material.epsilon
-        for i in films
-        for hole in layers[i].holes
-    )
+    longitudinal = np.diag(-problem.overlaps / coefficients(0, 0))
+    zero_contrast = problem.zero_contrast
     orders = {}
     for m, n in product(range(-cutoff, cutoff + 1), repeat=2):
         radius2 = m * m + n * n
         if radius2 <= 1:
             continue
         if zero_contrast:
-            orders[m, n] = np.zeros_like(direct)
+            orders[m, n] = np.zeros((4, 4), complex)
             continue
         # Reference: Liang 2011 Eqs. 34–36, projected onto Ey, Ey, Ex, Ex.
         parallel = np.array([n, n, m, m])
         perpendicular = np.array([-m, -m, n, n])
         incoming = np.array([coefficients(m - x, n - y) for x, y in BASIC])
         outgoing = np.array([coefficients(x - m, y - n) for x, y in BASIC])
-        orders[m, n] = (scale / radius2) * (
+        orders[m, n] = (problem.scale / radius2) * (
             np.outer(parallel, parallel) * (outgoing @ longitudinal @ incoming.T)
             + np.outer(perpendicular, perpendicular)
             * (outgoing @ transverse(radius2) @ incoming.T)
         )
-    coupling = Coupling(
-        direct,
-        radiation,
-        orders,
-        waves,
-        k,
-        beta,
-        _tail(orders, cutoff) if extrapolate else None,
-        ref.absorption_loss / 2,
-        upward,
-        downward,
-        lower_waves,
-    )
-    tm = _tm_modes(structure, ref, films, coefficients, beta)
-    if not repeated or not cutoff or zero_contrast:
-        _check_tm(coupling.total, tm, ref, stacklevel)
-        return coupling
+    return orders
 
-    scattering = _scattering(structure, exterior, films, ref, order)
+
+def _scatter_repeatedly(
+    problem: _Problem,
+    coupling: Coupling,
+    cutoff: int,
+    extrapolate: bool,
+    tolerance: float,
+) -> tuple[Coupling, np.ndarray]:
+    """Add light that scatters more than once to the coupling of a single scattering.
+
+    Also return the solved matrix, which leaves out the average absorption.
+    """
+    scattering = _scattering(
+        problem.structure, problem.exterior, problem.films, problem.ref, problem.order
+    )
     cutoffs = [cutoff]
     if extrapolate:
         cutoffs += [n for n in (cutoff // 2, cutoff // 4) if n]
     weights = _weights(cutoffs)
-    results = [scattering.solve(coefficients, n, tolerance) for n in cutoffs]
+    results = [scattering.solve(problem.coefficients, n, tolerance) for n in cutoffs]
     matrix, *radiated = (
         sum(w * part for w, part in zip(weights, parts, strict=True))
         for parts in zip(*results, strict=True)
     )
-    fluxes = outward / beta
+    fluxes = problem.outward / problem.beta
     # Why: The loss of a dark mode is the square of a small amplitude. Its own
     # Why: extrapolation can turn negative, so use the extrapolated amplitude.
     excess = np.array(
@@ -393,7 +500,6 @@ def _solve_coupling(
     kept = (excess + excess.transpose(0, 2, 1)[reverse]) / 2
     surplus = kept - excess
     matrix = matrix - 0.5j * kept.sum(axis=0)
-    _check_guidance(matrix, ref.effective_index, exterior, beta, stacklevel)
     upward, downward = (
         _power(q, e) + extra
         for q, e, extra in zip(fluxes, radiated, surplus, strict=True)
@@ -404,10 +510,9 @@ def _solve_coupling(
         lower_waves=np.asarray(radiated[1]),
         upward=upward,
         downward=downward,
-        repeated=matrix - direct - radiation - coupling.higher,
+        repeated=matrix - coupling.direct - coupling.radiation - coupling.higher,
     )
-    _check_tm(result.total, tm, ref, stacklevel)
-    return result
+    return result, matrix
 
 
 def _tm_modes(structure, ref, films, coefficients, beta):
