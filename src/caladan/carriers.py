@@ -154,7 +154,7 @@ def solve_carriers(
     diffusion: float,
     *,
     flux=0.0,
-    edge_velocity: float = 0.0,
+    edge_velocity: float | tuple[float, ...] = 0.0,
 ) -> CarrierMap:
     """Solve the diffusion of carriers in the active layers for a current map.
 
@@ -167,8 +167,9 @@ def solve_carriers(
     flux is a map of photons per area and second. Stimulated emission takes flux
     times gain per volume. Where the gain is negative, light creates carriers.
 
-    edge_velocity (m/s) is the surface recombination velocity at the four sides. Zero
-    is a side that carriers cannot pass. Infinity keeps the density there at zero.
+    edge_velocity (m/s) is the surface recombination velocity, for all sides or for
+    the left, right, lower and upper one, the order of reflectivity in solve_finite.
+    Zero is a side that carriers cannot pass. Infinity keeps the density there at zero.
     """
     sides = _lengths(length)
     _positive(thickness, "thickness")
@@ -180,18 +181,21 @@ def solve_carriers(
     for name, value in (("current_density", current), ("flux", flux)):
         if not np.all(np.isfinite(value) & (value >= 0)):
             raise ValueError(f"{name} must be finite and nonnegative")
-    if not edge_velocity >= 0:
+    velocity = np.array(edge_velocity, dtype=float)
+    if velocity.shape not in ((), (4,)):
+        raise ValueError("edge_velocity must be one number or four")
+    # Why: A comparison with NaN is false, so this rejects it too.
+    if not np.all(velocity >= 0):
         raise ValueError("edge_velocity must be nonnegative")
+    across_x, across_y = np.broadcast_to(velocity, 4).reshape(2, 2)
 
     # Why: In units of the transparency density, every term is a rate per volume.
     unit = medium.transparency_density
     pumped = current.ravel() / (e * thickness * unit)
     flux = flux.ravel() / unit
     rows, columns = current.shape
-    along_x, escape_x = _diffusion(
-        columns, sides[0] / columns, diffusion, edge_velocity
-    )
-    along_y, escape_y = _diffusion(rows, sides[1] / rows, diffusion, edge_velocity)
+    along_x, escape_x = _diffusion(columns, sides[0] / columns, diffusion, across_x)
+    along_y, escape_y = _diffusion(rows, sides[1] / rows, diffusion, across_y)
     escape = np.add.outer(escape_y, escape_x).ravel()
     spread = sparse.kronsum(along_x, along_y, format="csc") + sparse.diags(escape)
 
@@ -236,7 +240,7 @@ def solve_carriers(
     )
 
 
-def _diffusion(cells: int, width: float, diffusion: float, velocity: float):
+def _diffusion(cells: int, width: float, diffusion: float, velocities):
     """Return the exchange between cells along one side, and the loss at its ends."""
     rate = diffusion / width**2
     neighbors = np.full(cells, 2.0)
@@ -246,11 +250,11 @@ def _diffusion(cells: int, width: float, diffusion: float, velocity: float):
     off = np.full(cells - 1, -rate)
     matrix = sparse.diags([rate * neighbors, off, off], [0, 1, -1])
     escape = np.zeros(cells)
-    if velocity:
-        # Why: Carriers cross half a cell before they reach the surface.
-        speed = 1 / (1 / velocity + width / (2 * diffusion))
-        escape[0] += speed / width
-        escape[-1] += speed / width
+    for end, velocity in zip((0, -1), velocities, strict=True):
+        if velocity:
+            # Why: Carriers cross half a cell before they reach the surface.
+            speed = 1 / (1 / velocity + width / (2 * diffusion))
+            escape[end] += speed / width
     return matrix, escape
 
 

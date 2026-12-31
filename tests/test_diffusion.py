@@ -76,6 +76,58 @@ class DiffusionTests(unittest.TestCase):
                 self.assert_conserved(result)
                 self.assertEqual(result.escaped > 0, velocity > 0)
 
+    def test_different_velocities_on_opposite_sides(self):
+        length, density = 6 * SPREAD, 1e7
+        plateau = density * LINEAR.lifetime / (e * THICKNESS)
+        width = length / SPREAD
+        # Why: In units of SPREAD and of D/SPREAD, velocity v gives n' = v n at the
+        # Why: left side and n' = -v n at the right one.
+        for left, right in ((0, 500.0), (200.0, 3000.0), (math.inf, 0), (0, math.inf)):
+            a, b = (min(v * SPREAD / DIFFUSION, 1e12) for v in (left, right))
+            sinh, cosh = math.sinh(width), math.cosh(width)
+            matrix = [[-a, 1], [sinh + b * cosh, cosh + b * sinh]]
+            even, odd = np.linalg.solve(matrix, [a, -b])
+            leaving = odd - (even * sinh + odd * cosh)
+            errors = []
+            for cells in (200, 400, 800):
+                x = (np.arange(cells) + 0.5) / cells * width
+                expected = 1 + even * np.cosh(x) + odd * np.sinh(x)
+                current = np.full((1, cells), density)
+                sides = (length, 1.0)
+                along_x = solve(
+                    current, sides, LINEAR, edge_velocity=(left, right, 0, 0)
+                )
+                along_y = solve(
+                    current.T, sides[::-1], LINEAR, edge_velocity=(0, 0, left, right)
+                )
+                np.testing.assert_allclose(
+                    along_y.density.T, along_x.density, rtol=1e-9
+                )
+                self.assert_conserved(along_x)
+                self.assert_conserved(along_y)
+                errors.append(
+                    [
+                        abs(along_x.density[0] / plateau - expected).max(),
+                        abs(along_x.escaped / along_x.injected * width - leaving),
+                        abs(
+                            along_x.recombined / along_x.injected * width
+                            - (width - leaving)
+                        ),
+                    ]
+                )
+            with self.subTest(left=left, right=right):
+                self.assertLess(np.max(errors[-1]), 1e-4)
+                ratios = np.divide(errors[:-1], errors[1:])
+                np.testing.assert_allclose(ratios, 4, atol=0.15)
+
+    def test_equal_velocities_match_one_number(self):
+        current = np.random.default_rng(0).uniform(0, 1e7, (7, 5))
+        for velocity in (0.0, 500.0, math.inf):
+            one = solve(current, (3e-5, 2e-5), edge_velocity=velocity)
+            four = solve(current, (3e-5, 2e-5), edge_velocity=(velocity,) * 4)
+            np.testing.assert_array_equal(one.density, four.density)
+            self.assertEqual(one.escaped, four.escaped)
+
     def test_uniform_pumping_matches_the_rate_equation(self):
         density = np.array([[3e24]])
         current = e * THICKNESS * WENZEL_2025.recombination(density)
@@ -197,7 +249,7 @@ class DiffusionTests(unittest.TestCase):
                 solve(bad, 1e-4)
         with self.assertRaisesRegex(ValueError, "flux"):
             solve(good, 1e-4, flux=-1)
-        for bad in (-1, np.nan):
+        for bad in (-1, np.nan, (0, 0, -1, 0), (0, 0, np.nan, 0), (0, 0), [[0] * 4]):
             with self.assertRaisesRegex(ValueError, "edge_velocity"):
                 solve(good, 1e-4, edge_velocity=bad)
         with self.assertRaisesRegex(ValueError, "confinement"):

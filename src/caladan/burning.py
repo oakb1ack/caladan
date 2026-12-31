@@ -246,7 +246,7 @@ def solve_operating_point(
     diffusion: float,
     *,
     reflectivity: complex | tuple[complex, ...] = 0,
-    edge_velocity: float = 0.0,
+    edge_velocity: float | tuple[float, ...] = 0.0,
     sections: int | tuple[int, int] = 28,
     count: int = 1,
     start: OperatingPoint | None = None,
@@ -291,7 +291,7 @@ def solve_mode_limit(
     diffusion: float,
     *,
     reflectivity: complex | tuple[complex, ...] = 0,
-    edge_velocity: float = 0.0,
+    edge_velocity: float | tuple[float, ...] = 0.0,
     sections: int | tuple[int, int] = 28,
 ) -> ModeLimit:
     """Raise the current until a second mode reaches threshold.
