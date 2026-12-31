@@ -151,7 +151,7 @@ def solve_carriers(
     current_density,
     length: float | tuple[float, float],
     thickness: float,
-    diffusion: float,
+    diffusion: float | tuple[float, float],
     *,
     flux=0.0,
     edge_velocity: float | tuple[float, ...] = 0.0,
@@ -162,7 +162,7 @@ def solve_carriers(
     covers a square of side length or a rectangle (x, y) in metres. To let carriers
     spread beyond an electrode, include the area around it with zero current.
     thickness is that of all active layers together. diffusion is the ambipolar
-    coefficient in m²/s.
+    coefficient in m²/s, or a pair (x, y) if carriers spread faster along one axis.
 
     flux is a map of photons per area and second. Stimulated emission takes flux
     times gain per volume. Where the gain is negative, light creates carriers.
@@ -173,7 +173,12 @@ def solve_carriers(
     """
     sides = _lengths(length)
     _positive(thickness, "thickness")
-    _positive(diffusion, "diffusion")
+    spreads = np.array(diffusion, dtype=float)
+    if spreads.shape not in ((), (2,)):
+        raise ValueError("diffusion must be one number or a pair (x, y)")
+    if not np.all(np.isfinite(spreads) & (spreads > 0)):
+        raise ValueError("diffusion must be finite and positive")
+    spread_x, spread_y = np.broadcast_to(spreads, 2)
     current = np.array(current_density, dtype=float)
     if current.ndim != 2 or not current.size:
         raise ValueError("current_density must be a map [y, x]")
@@ -194,8 +199,8 @@ def solve_carriers(
     pumped = current.ravel() / (e * thickness * unit)
     flux = flux.ravel() / unit
     rows, columns = current.shape
-    along_x, escape_x = _diffusion(columns, sides[0] / columns, diffusion, across_x)
-    along_y, escape_y = _diffusion(rows, sides[1] / rows, diffusion, across_y)
+    along_x, escape_x = _diffusion(columns, sides[0] / columns, spread_x, across_x)
+    along_y, escape_y = _diffusion(rows, sides[1] / rows, spread_y, across_y)
     escape = np.add.outer(escape_y, escape_x).ravel()
     spread = sparse.kronsum(along_x, along_y, format="csc") + sparse.diags(escape)
 
