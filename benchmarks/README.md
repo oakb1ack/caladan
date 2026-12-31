@@ -1,10 +1,11 @@
 # Benchmarks
 
-Each directory compares Caladan with published results or another solver. It holds scripts, data, main result and caveats.
+Each directory holds scripts, data, result and caveats.
 
 | Directory | Reference | External solver |
 |---|---|---|
 | [gehrsitz_2000](gehrsitz_2000) | AlGaAs index at 23 °C against individual sample fits | None |
+| [circular_pump](circular_pump) | Carriers around round pumps | None |
 | [liang_2011](liang_2011) | Infinite periodic PCSELs | None |
 | [liang_2012](liang_2012) | Finite square cavities and beams | None |
 | [wenzel_2025](wenzel_2025) | Coupling matrices, thresholds, linewidth and single-mode limit of two devices | None |

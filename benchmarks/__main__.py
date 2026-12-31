@@ -20,6 +20,7 @@ from pathlib import Path
 
 from benchmarks.cell_field import run as cell_field
 from benchmarks.checkpoints import Checkpoints, fingerprint
+from benchmarks.circular_pump import run as circular_pump
 from benchmarks.cwt3d import run as cwt3d
 from benchmarks.fan_2002 import run as fan
 from benchmarks.gehrsitz_2000 import run as gehrsitz
@@ -180,6 +181,12 @@ def records() -> list[Record]:
         return edges.get(key, {})
 
     return [
+        Record(
+            "circular_pump/results.csv",
+            lambda: printed(circular_pump.main),
+            ("study", "diffusion_length_um", "pump", "box_um", "cells"),
+            dict.fromkeys(circular_pump.FIELDS[5:], (1e-7, 0)),
+        ),
         Record(
             "gehrsitz_2000/results.csv",
             lambda: printed(gehrsitz.main),
