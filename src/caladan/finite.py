@@ -4,6 +4,7 @@ import math
 from dataclasses import dataclass
 
 import numpy as np
+from numpy.typing import ArrayLike
 from scipy import sparse
 from scipy.linalg.blas import zgemv
 from scipy.sparse.linalg import ArpackNoConvergence, LinearOperator, eigs, splu
@@ -462,8 +463,8 @@ def solve_finite(
     target: complex,
     count: int = 1,
     reflectivity: complex | tuple[complex, ...] = 0,
-    detuning=0.0,
-    loss=0.0,
+    detuning: ArrayLike = 0.0,
+    loss: ArrayLike = 0.0,
 ) -> tuple[FiniteMode, ...]:
     """Find count modes nearest dimensionless target on a cavity of side length (m).
 

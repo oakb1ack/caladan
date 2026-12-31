@@ -142,6 +142,26 @@ def undeclared(node, declared):
             yield f"add {name} to the dependencies in pyproject.toml"
 
 
+def untyped(node):
+    """Yield public functions whose callers get no help from a type checker."""
+    if not isinstance(node, ast.Module | ast.ClassDef) or (
+        isinstance(node, ast.ClassDef) and node.name.startswith("_")
+    ):
+        return
+    for item in node.body:
+        if not isinstance(item, ast.FunctionDef) or item.name.startswith("_"):
+            continue
+        given = item.args
+        names = [*given.posonlyargs, *given.args, *given.kwonlyargs]
+        names += filter(None, (given.vararg, given.kwarg))
+        missing = [
+            x.arg for x in names if not x.annotation and x.arg not in {"self", "cls"}
+        ]
+        missing += [] if item.returns else ["the result"]
+        if missing:
+            yield f"give {item.name} types for {', '.join(missing)}"
+
+
 def dependencies(path):
     with path.open("rb") as source:
         project = tomllib.load(source).get("project", {})
@@ -168,11 +188,13 @@ def python_errors(path, declared=None):
     if path.parent != ROOT / "tests":
         rules.append(loss_labels)
     if declared is not None:
-        rules += [integer_types, partial(undeclared, declared=declared)]
+        rules += [integer_types, untyped, partial(undeclared, declared=declared)]
     for node in ast.walk(tree):
         for rule in rules:
             for message in rule(node):
-                yield f"{path}:{node.lineno}:{node.col_offset + 1}: {message}"
+                line = getattr(node, "lineno", 1)
+                column = getattr(node, "col_offset", 0) + 1
+                yield f"{path}:{line}:{column}: {message}"
 
 
 def unfenced(text):

@@ -2,8 +2,10 @@
 
 import math
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
+from numpy.typing import ArrayLike
 from scipy import sparse
 from scipy.constants import e
 from scipy.sparse.linalg import splu
@@ -53,13 +55,13 @@ class GainMedium:
             raise ValueError("henry must be finite")
 
     # Reference: Wenzel et al., IEEE JQE 61(1), 2025, Eqs. 65, 66, 68, 70 and 72.
-    def gain(self, density):
+    def gain(self, density: ArrayLike) -> Any:
         """Power gain of the layer in inverse metres, without free-carrier loss."""
         ratio = np.maximum(_density(density), self.gain_clamp)
         scale = self.differential_gain * self.transparency_density
         return scale * np.log(ratio / self.transparency_density)
 
-    def density(self, gain):
+    def density(self, gain: ArrayLike) -> Any:
         """Carrier density that gives a gain, in m⁻³. The inverse of gain."""
         gain = np.asarray(gain, dtype=float)
         # Why: Every density below the clamp has the same gain.
@@ -68,11 +70,11 @@ class GainMedium:
         scale = self.differential_gain * self.transparency_density
         return self.transparency_density * np.exp(gain / scale)
 
-    def absorption(self, density):
+    def absorption(self, density: ArrayLike) -> Any:
         """Free-carrier absorption of the layer in inverse metres."""
         return self.absorption_cross_section * _density(density)
 
-    def index_change(self, density, wavelength: float):
+    def index_change(self, density: ArrayLike, wavelength: float) -> Any:
         """Complex change of the refractive index at a vacuum wavelength in metres.
 
         In the exp(-iωt) convention the imaginary part is negative for net gain. Add
@@ -87,7 +89,7 @@ class GainMedium:
         real = -scale * np.sqrt(ratio * self.transparency_density)
         return real - 0.5j * (self.gain(density) - self.absorption(density)) / k
 
-    def spontaneous(self, density):
+    def spontaneous(self, density: ArrayLike) -> Any:
         """Spontaneous emission into a guided wave per length, in inverse metres.
 
         It approaches the gain at high density.
@@ -96,7 +98,9 @@ class GainMedium:
         scale = self.differential_gain * self.transparency_density
         return scale * np.log1p(ratio**2) / 2
 
-    def maps(self, density, confinement: float, wavelength: float):
+    def maps(
+        self, density: ArrayLike, confinement: float, wavelength: float
+    ) -> tuple[Any, Any]:
         """Return the detuning and loss maps for solve_finite and solve_lasing.
 
         confinement is that of solve_threshold_gain, and wavelength the one in
@@ -108,11 +112,11 @@ class GainMedium:
         shift = -math.tau / wavelength * change
         return shift.real, -2 * shift.imag
 
-    def recombination(self, density):
+    def recombination(self, density: ArrayLike) -> Any:
         """Carriers lost without stimulated emission, in m⁻³ s⁻¹."""
         return sum(self.recombination_terms(density))
 
-    def recombination_terms(self, density):
+    def recombination_terms(self, density: ArrayLike) -> tuple[Any, Any, Any]:
         """Defect, radiative and Auger recombination, each in m⁻³ s⁻¹.
 
         These are density / lifetime, radiative · density² and auger · density³. They
@@ -148,12 +152,12 @@ class CarrierMap:
 
 def solve_carriers(
     medium: GainMedium,
-    current_density,
+    current_density: ArrayLike,
     length: float | tuple[float, float],
     thickness: float,
     diffusion: float,
     *,
-    flux=0.0,
+    flux: ArrayLike = 0.0,
     edge_velocity: float = 0.0,
 ) -> CarrierMap:
     """Solve the diffusion of carriers in the active layers for a current map.

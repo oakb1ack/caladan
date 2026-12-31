@@ -5,6 +5,7 @@ from dataclasses import dataclass
 from functools import cache
 
 import numpy as np
+from numpy.typing import ArrayLike
 from scipy.constants import c
 
 from .coupling import _scattering, _transparent
@@ -52,7 +53,7 @@ class CellField:
 
 def solve_cell_field(
     structure: Structure,
-    waves,
+    waves: ArrayLike,
     z: float,
     *,
     points: int = 64,

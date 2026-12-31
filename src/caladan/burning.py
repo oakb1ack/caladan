@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from functools import partial
 
 import numpy as np
+from numpy.typing import ArrayLike
 from scipy.constants import c, e, hbar
 from scipy.optimize import brentq
 
@@ -242,7 +243,7 @@ def solve_operating_point(
     coupling: Coupling,
     length: float | tuple[float, float],
     medium: GainMedium,
-    current_density,
+    current_density: ArrayLike,
     diffusion: float,
     *,
     reflectivity: complex | tuple[complex, ...] = 0,
@@ -287,7 +288,7 @@ def solve_mode_limit(
     coupling: Coupling,
     length: float | tuple[float, float],
     medium: GainMedium,
-    current_density,
+    current_density: ArrayLike,
     diffusion: float,
     *,
     reflectivity: complex | tuple[complex, ...] = 0,

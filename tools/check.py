@@ -11,7 +11,10 @@ ROOT = Path(__file__).resolve().parents[1]
 CHECKS = (
     ("ruff format --check .", "run ruff format ."),
     ("ruff check .", "run ruff check --fix ., then fix the rest by hand"),
-    ("mypy --ignore-missing-imports src/caladan", "correct the types"),
+    (
+        "mypy --ignore-missing-imports --check-untyped-defs src/caladan",
+        "correct the types",
+    ),
 )
 
 

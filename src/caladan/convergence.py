@@ -146,8 +146,12 @@ def check_convergence(
         return math.tau / k, first.power_loss, second.power_loss - first.power_loss
 
     def study(name, values, cases):
-        columns = zip(*(results(*case) for case in cases), strict=True)
-        return Study(name, values, *(tuple(map(float, x)) for x in columns))
+        rows = [results(*case) for case in cases]
+        columns = [
+            (float(low), float(used), float(high))
+            for low, used, high in zip(*rows, strict=True)
+        ]
+        return Study(name, values, *columns)
 
     orders = (order // 2, order, 2 * order)
     cutoffs = (middle // 2, middle, 2 * middle)
