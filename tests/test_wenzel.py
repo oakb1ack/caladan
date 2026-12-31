@@ -95,6 +95,12 @@ class ThresholdTests(unittest.TestCase):
         self.assertGreater(mode.roughness, 0.8)
         self.assertFalse(mode.resolved)
 
+    def test_next_mode_of_ingap_is_resolved_on_the_default_grid(self):
+        ours = thresholds.threshold("InGaP", 500)
+        self.assertLess(ours["next_roughness"], 0.3)
+        # Reference: Table III gives 1.5 /cm. Its coarse grid lowers it by 0.07 /cm.
+        self.assertAlmostEqual(ours["margin_per_cm"], 1.57, delta=0.1)
+
 
 if __name__ == "__main__":
     unittest.main()

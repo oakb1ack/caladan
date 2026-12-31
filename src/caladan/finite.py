@@ -237,8 +237,11 @@ class FiniteMode:
         70 µm to 2 mm. The quarter is a judgment, because other modes fill the
         range up to the cell-to-cell ones without a gap.
         """
-        limit = 0.25 * self._allowance
-        return bool(self.roughness < 0.3 and self.dropped_detuning < limit)
+        return self.roughness < 0.3 and self._is_slow()
+
+    def _is_slow(self, limit: float = 0.25) -> bool:
+        """Whether the envelope equations describe the mode, on any grid."""
+        return bool(self.dropped_detuning < limit * self._allowance)
 
 
 def _search(operator, count, tol, start):

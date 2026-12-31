@@ -41,6 +41,7 @@
 
 ### Fixed
 
+- `solve_lasing` refines its default grid when a low-loss mode is too rough for it, and warns if `sections` is given.
 - `solve_lasing` no longer fails for a mode that is resolved only on the finer grid.
 
 ## 0.1.0 - 2026-12-22

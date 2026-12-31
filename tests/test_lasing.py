@@ -1,5 +1,6 @@
 import math
 import unittest
+import warnings
 from dataclasses import replace
 from unittest import mock
 
@@ -115,6 +116,52 @@ class LasingTests(unittest.TestCase):
         result = cal.solve_lasing(terms, 150e-6, sections=36)
         self.assertTrue(all(mode.resolved for mode in result.modes))
         self.assertLess(max(result.grid_errors), 0.02 * result.modes[0].power_loss)
+
+    def test_grid_is_refined_until_no_low_loss_mode_is_too_rough(self):
+        # Reference: Every mode of a dense spectrum on 22 × 22 sections, solved again
+        # Reference: on 56 × 56. Losses are in 1/cm.
+        for fill, side, losses in (
+            (0.20, 175e-6, (39.15, 40.25)),
+            (0.20, 300e-6, (13.78, 14.75)),
+            (0.24, 300e-6, (22.09, 22.96)),
+        ):
+            terms = cal.solve_coupling(device(fill))
+            with self.subTest(fill=fill, side=side), warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                result = cal.solve_lasing(terms, side)
+                self.assertGreater(result.modes[0].fields.shape[-1], 28)
+                self.assertTrue(all(mode.resolved for mode in result.modes))
+                for mode, loss in zip(result.modes, losses, strict=True):
+                    self.assertAlmostEqual(mode.power_loss / 100 / loss, 1, delta=5e-3)
+
+    def test_grid_errors_of_a_refined_grid(self):
+        terms = cal.solve_coupling(device(0.24))
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            result = cal.solve_lasing(terms, 300e-6)
+        for mode, estimate in zip(result.modes, result.grid_errors, strict=True):
+            (fine,) = cal.solve_finite(
+                terms,
+                300e-6,
+                sections=2 * mode.fields.shape[-1],
+                target=mode.value,
+            )
+            actual = abs(mode.power_loss - fine.power_loss) * 4 / 3
+            self.assertAlmostEqual(estimate / actual, 1, delta=0.2)
+
+    def test_given_grid_is_kept_with_a_warning(self):
+        terms = cal.solve_coupling(device(0.2))
+        with self.assertWarnsRegex(UserWarning, "too rough for 28 × 28 sections"):
+            result = cal.solve_lasing(terms, 300e-6, sections=28)
+        self.assertEqual(result.modes[0].fields.shape, (4, 28, 28))
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            cal.solve_lasing(self.terms["ET"], 150e-6, sections=28)
+
+    def test_lasing_mode_near_the_limit_of_the_model_warns(self):
+        terms = cal.solve_coupling(device(0.2))
+        with self.assertWarnsRegex(UserWarning, "FiniteMode.resolved"):
+            cal.solve_lasing(terms, 300e-6)
 
     def test_grid_error_estimate(self):
         coarse = cal.solve_lasing(self.terms["ET"], 70e-6, sections=28)

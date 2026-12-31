@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import math
+import warnings
 from dataclasses import dataclass
 
 import numpy as np
@@ -26,6 +28,7 @@ from .mode import BraggReference, _require_structure, _require_wavenumber
 
 # Why: The full spectrum on this grid takes under a second and resolves four periods.
 COARSE = 14
+SECTIONS = 28
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -150,27 +153,29 @@ def _is_new(mode: FiniteMode, found: list[FiniteMode]) -> bool:
     return outside > 0.1 * np.linalg.norm(v)
 
 
-def _grid_errors(modes, spectrum: list[FiniteMode], sections: int) -> tuple[float, ...]:
-    """Estimate the error of each power loss from its change since the coarse grid."""
+def _grid_errors(modes, before: list[FiniteMode]) -> tuple[float, ...]:
+    """Estimate the error of each power loss from its change since a coarser grid."""
     # Why: The two grids split a degenerate pair differently, so match it as a whole.
-    values = [m.value for m in spectrum]
+    values = [m.value for m in before]
     groups = _group_equal(values, [1e-7 * (1 + abs(value)) for value in values])
     bases = [
-        np.linalg.qr(np.column_stack([spectrum[i].fields.ravel() for i in group]))[0]
+        np.linalg.qr(np.column_stack([before[i].fields.ravel() for i in group]))[0]
         for group in groups
     ]
+    shape = before[0].fields.shape[1:]
+    growth = min(modes[0].fields.shape[1:]) / min(shape)
     errors = []
     for mode in modes:
-        sample = _sample(mode)
+        sample = _sample(mode, shape)
         overlaps = [np.linalg.norm(basis.conj().T @ sample) for basis in bases]
         if max(overlaps) < 0.6:
             raise RuntimeError(
                 f"the mode at {mode.value:.4f} has no counterpart on the coarse grid"
             )
-        start = spectrum[groups[int(np.argmax(overlaps))][0]]
+        start = before[groups[int(np.argmax(overlaps))][0]]
         # Why: The grid is second-order accurate, so its error falls as 1/sections^2.
         change = abs(mode.power_loss - start.power_loss)
-        errors.append(change / ((sections / COARSE) ** 2 - 1))
+        errors.append(change / (growth**2 - 1))
     return tuple(errors)
 
 
@@ -179,7 +184,7 @@ def solve_lasing(
     length: float | tuple[float, float],
     *,
     count: int = 2,
-    sections: int | tuple[int, int] = 28,
+    sections: int | tuple[int, int] | None = None,
     reflectivity: complex | tuple[complex, ...] = 0,
     detuning=0.0,
     loss=0.0,
@@ -194,24 +199,73 @@ def solve_lasing(
     solve_finite. Raise RuntimeError if a
     mode cannot be followed from one grid to the other.
 
+    Without sections, the grid starts at 28 per side and is refined while a mode that
+    would be among the results is only too rough for it. The shape of
+    FiniteMode.fields shows the grid. A given number is kept, with a warning if it
+    leaves out such a mode.
+
     Between band-edge modes and cell-to-cell modes lies a gradual series, so the
-    limit in FiniteMode.resolved can decide which mode comes second.
+    limit in FiniteMode.resolved can decide which modes are returned. A warning says
+    if a limit 20% higher or lower would change the lasing mode.
     """
     _lengths(length)
     count = _integer(count, "count", 2, 20)
-    finest = _sections(sections, 20)
+    grid = _sections(SECTIONS if sections is None else sections, 20)
     edges = _edges(reflectivity)
     shift = _shift(detuning, loss, COARSE, COARSE)
+    seen = before = _spectrum(coupling, length, edges, shift)
+    maps = {"detuning": detuning, "loss": loss}
+    for attempt in range(4):
+        # Why: After the first pass, the modes are known on a grid of similar size.
+        seen = _refine(seen, coupling, length, grid, edges, maps, count, attempt > 0)
+        found = [m for m in seen if m.resolved]
+        rough = [m for m in seen if m._is_slow() and not m.resolved]
+        # Why: More sections cannot change the result once count modes lose less.
+        if len(found) >= count:
+            rough = [m for m in rough if m.power_loss < found[count - 1].power_loss]
+        if not rough:
+            break
+        # Why: Roughness falls as 1/sections². The target leaves room below 0.3.
+        factor = math.sqrt(max(m.roughness for m in rough) / 0.27)
+        finer = math.ceil(grid[0] * factor), math.ceil(grid[1] * factor)
+        if sections is not None or attempt == 3:
+            warnings.warn(
+                f"a mode with a power loss of {rough[0].power_loss:.4g} per metre is "
+                f"left out because it is too rough for {grid[0]} × {grid[1]} sections; "
+                f"use at least {finer[0]} × {finer[1]}",
+                stacklevel=2,
+            )
+            break
+        grid, before = finer, seen
+    if len(found) < count:
+        raise RuntimeError(f"found fewer than {count} resolved modes")
+    modes = tuple(found[:count])
+    # Why: The limit is a judgment, so say if one 20% away changes the lasing mode.
+    if not modes[0]._is_slow(0.2) or any(
+        m._is_slow(0.3) and not m._is_slow() and m.power_loss < modes[0].power_loss
+        for m in seen
+    ):
+        warnings.warn(
+            "the choice of the lasing mode depends on the limit in FiniteMode.resolved, "
+            "because a mode with a low loss varies almost too fast for the model. "
+            "Check it with a full-wave solver",
+            stacklevel=2,
+        )
+    return LasingModes(modes, _grid_errors(modes, before))
+
+
+def _refine(starts, coupling, length, grid, edges, maps, count, known):
+    """Solve the candidates on a finer grid and return all modes by power loss."""
     # Why: The coarse grid makes a valid mode look rougher, so only the size of the
     # Why: dropped detuning can rule it out here, with room for the grid error.
-    spectrum = _spectrum(coupling, length, edges, shift)
     candidates = [
         m
-        for m in spectrum
+        for m in starts
         if m.roughness < 1.2 and m.dropped_detuning < 0.35 * m._allowance
     ]
     candidates.sort(key=lambda m: m.power_loss)
     found: list[FiniteMode] = []
+    others: list[FiniteMode] = []
     for start in candidates:
         found.sort(key=lambda m: m.power_loss)
         # Why: Refinement changes losses by a few percent and can reorder modes.
@@ -219,21 +273,23 @@ def solve_lasing(
             last = found[count - 1]
             # Why: The coarse grid blurs a loss map, so its share is uncertain too.
             scale = last._allowance + abs(last.absorption_loss)
-            if start.power_loss > last.power_loss + 0.2 * scale:
+            if start.power_loss > last.power_loss + (0.1 if known else 0.2) * scale:
                 break
+        # Why: In a dense series, too few neighbors leave gaps. Beyond a lone mode,
+        # Why: they can be cell-to-cell modes, which take minutes to separate on a
+        # Why: fine grid.
+        near = 0.01 * (1 + abs(start.value))
+        close = sum(abs(m.value - start.value) < near for m in starts)
         for mode in solve_finite(
             coupling,
             length,
-            sections=finest,
+            sections=grid,
             target=start.value,
-            count=4,
+            count=min(max(close, 1 if known else 4), 12),
             reflectivity=tuple(edges),
-            detuning=detuning,
-            loss=loss,
+            **maps,
         ):
-            if mode.resolved and _is_new(mode, found):
-                found.append(mode)
-    if len(found) < count:
-        raise RuntimeError(f"found fewer than {count} resolved modes")
-    modes = tuple(sorted(found, key=lambda m: m.power_loss)[:count])
-    return LasingModes(modes, _grid_errors(modes, spectrum, min(finest)))
+            group = found if mode.resolved else others
+            if _is_new(mode, group):
+                group.append(mode)
+    return sorted(found + others, key=lambda m: m.power_loss)
