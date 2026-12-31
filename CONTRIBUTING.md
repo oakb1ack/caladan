@@ -53,7 +53,7 @@ The [unslop skill](https://github.com/cursor/plugins/blob/main/pstack/skills/uns
 
 ## Update GitHub Actions
 
-Pin each action to a full commit SHA that matches the publisher's release. For `release.yml`, also review permissions, environments and artifact handoffs. Never publish to test an update.
+Pin each action to its release's full commit SHA. Check with `go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -shellcheck=`. For `release.yml`, review permissions, environments and artifact handoffs. Never publish to test an update.
 
 ## Release
 
