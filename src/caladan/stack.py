@@ -1,4 +1,4 @@
-"""Normal-incidence plane waves in a stack, in the exp(-i omega t) convention."""
+"""Plane waves in a stack, in the exp(-i omega t) convention."""
 
 from __future__ import annotations
 
@@ -14,8 +14,8 @@ from .geometry import Structure, _positive
 class Incidence:
     """Response to a unit plane wave that enters from one side.
 
-    reflection and transmission are complex field amplitudes at the outer faces
-    of the stack. reflectance, transmittance and absorbed are fractions of the
+    reflection and transmission are complex amplitudes of the electric field along
+    the layers, at the outer faces of the stack. reflectance, transmittance and absorbed are fractions of the
     incident power. absorbed lists the layers from bottom to top and is negative
     in a layer with gain.
     """
@@ -37,7 +37,7 @@ class StackResponse:
 
 @dataclass(frozen=True, slots=True, eq=False)
 class _Stack:
-    """Wavenumbers (rad/m), widths (m) and reflections of every medium.
+    """Vertical wavenumbers (rad/m), widths (m) and reflections of every medium.
 
     Index 0 is the lower medium and index -1 the upper one. up[j] is the ratio of
     downgoing to upgoing field at the top of medium j when light enters only from
@@ -49,6 +49,7 @@ class _Stack:
     edges: np.ndarray
     up: np.ndarray
     down: np.ndarray
+    admittance: np.ndarray
 
     @classmethod
     def build(
@@ -81,7 +82,7 @@ class _Stack:
         admittance = epsilon / q if magnetic else q
         up = _reflections(q, widths, admittance)
         down = _reflections(q[::-1], widths[::-1], admittance[::-1])[::-1]
-        return cls(q, widths, edges, up, down)
+        return cls(q, widths, edges, up, down, admittance)
 
     def travel(self, start: int, amplitude: complex) -> list[tuple[complex, complex]]:
         """Follow an upgoing field at the top of medium start through those above.
@@ -104,12 +105,13 @@ class _Stack:
             top - self.edges[::-1],
             self.down[::-1],
             self.up[::-1],
+            self.admittance[::-1],
         )
 
     def incidence(self) -> Incidence:
         """Response to a unit wave from the lower medium."""
         waves = self.travel(0, 1)
-        n = self.q / self.q[0].real
+        n = self.admittance / self.admittance[0].real
         absorbed = []
         for j, (rise, fall) in enumerate(waves[:-1], start=1):
             phase = np.exp(1j * self.q[j] * self.widths[j])
@@ -191,16 +193,48 @@ def _reflections(q, widths, admittance):
     return seen
 
 
-def solve_stack(structure: Structure, wavelength: float) -> StackResponse:
-    """Reflection, transmission and absorption of a plane wave at normal incidence.
+def solve_stack(
+    structure: Structure,
+    wavelength: float,
+    angle: float = 0.0,
+    polarization: str = "TE",
+) -> StackResponse:
+    """Reflection, transmission and absorption of a plane wave.
 
-    wavelength is the vacuum wavelength in metres. A patterned layer acts through
-    its average permittivity. Layers can absorb or amplify. Both outer media are
-    required and must be lossless. A scattering form keeps thick absorbing layers
-    stable.
+    wavelength is the vacuum wavelength in metres. angle is measured from the stack
+    normal in radians, from 0 to below π/2. It is the angle in the medium that the
+    light comes from, so from_lower and from_upper describe different rays unless the
+    outer media are equal. polarization is "TE", with the electric field along the
+    layers, or "TM", with the magnetic field along them.
+
+    Both amplitudes compare electric fields along the layers. For TM the ratio of the
+    full fields is reflection in magnitude, and transmission times cos θ in over cos θ
+    out. Beyond the critical angle of the far medium, transmission is the evanescent
+    amplitude at the outer face and transmittance is zero.
+
+    A patterned layer acts through its average permittivity. Layers can absorb or
+    amplify. Both outer media are required and must be lossless. A scattering form
+    keeps thick absorbing layers stable.
     """
-    stack = _Stack.build(structure, wavelength)
-    below, above = stack.incidence(), stack.flipped().incidence()
+    if not 0 <= angle < math.pi / 2:
+        raise ValueError("angle must lie in [0, π/2) radians")
+    if polarization not in ("TE", "TM"):
+        raise ValueError('polarization must be "TE" or "TM"')
+    _positive(wavelength, "wavelength")
+    epsilon = structure._averages()
+
+    def build(outer):
+        index = np.sqrt(complex(outer)).real
+        along = math.tau / wavelength * index * math.sin(angle)
+        # Why: A wave that grazes a layer divides by its zero vertical wavenumber.
+        with np.errstate(divide="ignore", invalid="ignore"):
+            stack = _Stack.build(structure, wavelength, along, polarization == "TM")
+        if np.any(stack.q == 0):
+            raise ValueError("a layer is exactly at its critical angle. Change angle")
+        return stack
+
+    below = build(epsilon[0]).incidence()
+    above = build(epsilon[-1]).flipped().incidence()
     return StackResponse(below, replace(above, absorbed=above.absorbed[::-1]))
 
 
@@ -209,6 +243,7 @@ def solve_source(structure: Structure, wavelength: float, z, source: float):
 
     This is the outgoing Green function of G'' + k²ε(z) G = -δ(z - source), with
     k = 2π/wavelength. In a uniform medium it is i exp(iq|z - source|)/2q. z may be
-    a number or an array of any shape. The assumptions are those of solve_stack.
+    a number or an array of any shape. The assumptions are those of solve_stack at
+    normal incidence.
     """
     return _Stack.build(structure, wavelength).green(z, source)

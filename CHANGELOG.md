@@ -19,6 +19,7 @@
 - `FarField.encircled_angle` finds the cone enclosing a given fraction of reference power. ([#257](https://github.com/oakb1ack/caladan/issues/257))
 - `group_velocity` computes signed slopes in m/s along a path of wavevectors. ([#254](https://github.com/oakb1ack/caladan/issues/254))
 - `band_curvature` estimates the curvature tensor of an isolated band at Γ. ([#253](https://github.com/oakb1ack/caladan/issues/253))
+- `solve_stack` accepts an incidence `angle` and TE or TM `polarization`. ([#233](https://github.com/oakb1ack/caladan/issues/233))
 - `solve_leaky_te` estimates substrate leakage of a lossless vertical guide. ([#75](https://github.com/oakb1ack/caladan/issues/75))
 - `solve_far_field` includes refraction when given `structure`, and computes the lower beam with `surface="lower"`. ([#195](https://github.com/oakb1ack/caladan/issues/195)) ([#203](https://github.com/oakb1ack/caladan/issues/203))
 - `FarField.sidelobe_suppression` compares peak intensities inside and outside a main-lobe mask in dB. ([#261](https://github.com/oakb1ack/caladan/issues/261))

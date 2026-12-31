@@ -15,6 +15,10 @@
 | `python examples/tabulated_index.py` | Bragg calculation with tabulated indices. |
 | `python examples/traced_hole.py` | Trace a synthetic micrograph and use the polygon in a calculation. |
 | `python examples/double_lattice.py` | Vary the displacement between two holes and inspect feedback. |
+| `python examples/tabulated_index.py` | Use tabulated optical constants in a dispersive Bragg calculation. |
+| `python examples/traced_hole.py` | Trace a synthetic micrograph into a polygon. |
+| `python examples/double_lattice.py` | Vary the displacement between two holes. |
+| `python examples/mirror_angles.py` | Mirror reflection versus angle. |
 | `python examples/draw_structure.py structure.png` | Draw the vertical mode and unit cell. Requires Matplotlib. |
 
 ## Compare modes and beams
@@ -36,6 +40,8 @@
 | `python examples/track_modes.py` | Track modes as loss rankings change. |
 | `python examples/cell_field.py modes.png` | One cell’s field. Omit filename for text. |
 | `python examples/far_field.py beams.png` | Circular versus triangular holes. Omit filename for text. |
+| `python examples/cell_field.py modes.png` | Field inside one period. Omit the filename for text only. |
+| `python examples/far_field.py beams.png` | Compare circular and triangular holes. Omit the filename for text only. |
 | `python examples/polarization_winding.py` | Count turns of the polarization axis around the beam center. |
 | `python examples/group_velocity.py` | Group velocity of band A near Γ. |
 | `python examples/refraction.py` | Compare collection with and without angle-dependent refraction. |
