@@ -17,6 +17,7 @@ from contextlib import redirect_stdout
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from benchmarks.beam_steering import run as beam_steering
 from benchmarks.cell_field import run as cell_field
 from benchmarks.checkpoints import Checkpoints, fingerprint
 from benchmarks.cwt3d import run as cwt3d
@@ -288,6 +289,12 @@ def records() -> list[Record]:
                 "surface_ratio": (2e-4, 0),
             },
             {"edge_ratio": lambda row: 1, "surface_ratio": lambda row: 1},
+        ),
+        Record(
+            "beam_steering/results.csv",
+            lambda: printed(beam_steering.main),
+            beam_steering.FIELDS[:6],
+            dict.fromkeys(beam_steering.FIELDS[6:], (2e-6, 0)),
         ),
         Record(
             "cwt3d/results.csv",

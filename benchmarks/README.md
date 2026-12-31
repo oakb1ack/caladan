@@ -7,10 +7,11 @@ Each directory compares Caladan with published results or another solver. It hol
 | [gehrsitz_2000](gehrsitz_2000) | AlGaAs index at 23 °C against individual sample fits | None |
 | [liang_2011](liang_2011) | Infinite periodic PCSELs | None |
 | [liang_2012](liang_2012) | Finite square cavities and beams | None |
-| [wenzel_2025](wenzel_2025) | Coupling matrices, thresholds, linewidth and single-mode limit of two devices | None |
+| [wenzel_2025](wenzel_2025) | Coupling, thresholds, linewidth and mode limit of two devices | None |
 | [cwt3d](cwt3d) | The same model in an independent solver | cwt3d |
-| [yoshida_2023](yoshida_2023) | Coupling coefficients, loss and margin of a 3 mm PCSEL | None |
-| [size_scaling](size_scaling) | Losses of cavities up to 16000 periods wide | None |
+| [yoshida_2023](yoshida_2023) | Coupling, loss and margin at 3 mm | None |
+| [size_scaling](size_scaling) | Losses of wide cavities | None |
+| [beam_steering](beam_steering) | Beam of a phase ramp | None |
 | [rcwa](rcwa) | Radiation of a PCSEL with an air surface, and its validity range in hole index | grcwa |
 | [fan_2002](fan_2002) | Guided resonances of a slab in air | Meep |
 | [gme](gme) | Near-Γ bands, decay and bound-state winding in the Fan slab | Legume |
@@ -18,7 +19,7 @@ Each directory compares Caladan with published results or another solver. It hol
 | [meep_2d](meep_2d) | Edge loss of finite 2D crystals | Meep |
 | [finite_3d](finite_3d) | Modes of small 3D crystals | Meep |
 | [liu_2012](liu_2012) | Transmission of the same slab | S4 |
-| [cerjan_2019](cerjan_2019) | Bound states of a slab between columns | Meep |
+| [cerjan_2019](cerjan_2019) | Bound states between columns | Meep |
 | [mask](mask) | Modes after a GDSII export, rounding and readback | gdstk |
 | [crosscheck](crosscheck) | Any periodic design, checked with one command | Meep, S4 |
 | [own_frequency](own_frequency) | Effect of the fixed Bragg frequency and of guided TM modes | grcwa |
