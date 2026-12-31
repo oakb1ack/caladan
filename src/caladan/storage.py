@@ -15,6 +15,7 @@ from typing import Any
 import numpy as np
 
 from .beam import FarField
+from .carriers import GainMedium
 from .coupling import Coupling
 from .finite import FiniteMode
 from .geometry import (
@@ -30,6 +31,7 @@ from .geometry import (
 )
 from .lasing import LasingModes
 from .mode import BraggReference, TEMode, _Profile
+from .output import LightCurrent
 from .periodic import PeriodicMode
 
 FORMAT = "caladan-results"
@@ -53,6 +55,12 @@ UNITS = {
     "angular frequency": "rad/s",
     "wavenumber, coupling, detuning and loss": "1/m",
     "angle": "rad",
+    "current": "A",
+    "power": "W",
+    "slope efficiency": "W/A",
+    "carrier density": "1/m^3",
+    "rate": "1/s",
+    "gain medium": "SI units given in GainMedium",
     "time dependence": "exp(-i omega t)",
 }
 # Why: A file can only name these types, so loading it cannot run other code.
@@ -66,9 +74,11 @@ TYPES = {
         EquilateralTriangle,
         FarField,
         FiniteMode,
+        GainMedium,
         LasingModes,
         Lattice,
         Layer,
+        LightCurrent,
         Material,
         PeriodicMode,
         Polygon,
@@ -103,11 +113,12 @@ def save_results(
 ) -> None:
     """Write named results, the structure and the numerical settings to an NPZ file.
 
-    results maps names to couplings, periodic, finite or lasing modes, far fields or
-    Bragg references, or to lists, tuples and dictionaries of them. Names must be valid
-    Python identifiers. settings holds the arguments of the solvers, such as
+    results maps names to couplings, periodic, finite or lasing modes, far fields,
+    light–current curves or Bragg references, or to lists, tuples and dictionaries of
+    them. Names must be valid Python identifiers. settings holds the arguments of the solvers, such as
     {"cutoff": 10, "sections": 28}. Results do not remember them, so list every one
-    that differs from its default.
+    that differs from its default. For a light–current curve, include the GainMedium,
+    the current and the injection_efficiency.
 
     Write a temporary file in the destination directory and atomically replace
     the exact path on success. A failed write preserves the previous archive.
