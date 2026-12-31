@@ -1,6 +1,6 @@
 # Choose an example
 
-Install [Caladan](../README.md#install) and run the commands from the repository root. Results print to the terminal. Figures need Matplotlib.
+[Install Caladan](../README.md#install). Run from the repository root. Figures need Matplotlib.
 
 ## Build and inspect a structure
 
@@ -23,7 +23,8 @@ Install [Caladan](../README.md#install) and run the commands from the repository
 | `python examples/band_curvature.py` | Curvature tensor of band A at Γ for two hole shapes. |
 | `python examples/track_modes.py` | Follow physical modes through a change in loss ranking. |
 | `python examples/cell_field.py modes.png` | See the field inside one period. Omit the filename for text only. |
-| `python examples/far_field.py beams.png` | Compare circular and triangular holes. Omit the filename for text only. |
+| `python examples/far_field.py beams.png` | Compare hole shapes. Omit the filename for text. |
+| `python examples/circular_polarization.py` | S3 on both surfaces. |
 | `python examples/polarization_winding.py` | Count turns of the polarization axis around the beam center. |
 | `python examples/group_velocity.py` | Group velocity of band A near Γ. |
 | `python examples/refraction.py` | Compare collection with and without angle-dependent refraction. |
