@@ -126,10 +126,15 @@ class FarField:
             raise ValueError("power must be finite and nonnegative")
         return power * self.peak * self.intensity
 
-    def power_fraction(self, half_angle: float | None = None) -> float:
+    def power_fraction(
+        self, half_angle: float | None = None, *, axis: tuple[float, float] = (0, 0)
+    ) -> float:
         """Share of the mode's lost power that leaves through the angle window.
 
-        half_angle limits it to a cone around the surface normal, in radians.
+        half_angle limits it to a cone around axis, defaulting to the outward
+        normal. Give axis as (theta_x, theta_y) in the device frame on either
+        surface. All angles are in radians. A tilted axis requires half_angle.
+        Raise ValueError if the grid does not cover the whole cone.
         Without a cone it approaches the share of upward_loss, or downward_loss for
         the lower surface, as the window grows. The side lobes of the aperture leave a
         tail that falls as one over the width of the window. The automatic angles miss
@@ -140,9 +145,11 @@ class FarField:
         """
         self._check_steps()
         if half_angle is None:
+            if tuple(axis) != (0, 0):
+                raise ValueError("a tilted axis requires half_angle")
             rows = trapezoid(self.radiant_intensity() * self._solid(), self.theta_x)
             return float(trapezoid(rows, self.theta_y))
-        return self._cone(self.radiant_intensity(), half_angle)
+        return self._cone(self.radiant_intensity(), half_angle, axis)
 
     def stokes(self, half_angle: float | None = None) -> Stokes:
         """Return polarization maps or collect a cone of half_angle radians.
@@ -176,10 +183,25 @@ class FarField:
             *(np.asarray(self._cone(self.peak * value, half_angle)) for value in values)
         )
 
-    def _cone(self, density, half_angle):
-        edges = (*self.theta_x[[0, -1]], *self.theta_y[[0, -1]])
-        if not 0 < half_angle <= min(-edges[0], edges[1], -edges[2], edges[3]):
-            raise ValueError("half_angle must be positive and inside the angle window")
+    def _cone(self, density, half_angle, axis=(0, 0)):
+        x, y = axis
+        if not (abs(x) < math.pi / 2 and abs(y) < math.pi / 2):
+            raise ValueError("axis angles must lie inside (-pi/2, pi/2)")
+        # Why: In coordinates with outward z, both surfaces use the same slopes.
+        u, v = math.tan(x), math.tan(y)
+        w = 1 / math.sqrt(1 + u**2 + v**2)
+        u, v = u * w, v * w
+        if not 0 < half_angle < math.pi / 2:
+            raise ValueError("half_angle must lie inside (0, pi/2)")
+        for grid, tilt, component in ((self.theta_x, x, u), (self.theta_y, y, v)):
+            # Why: Each window edge is a plane through the origin. The angular
+            # Why: distance to it shrinks when the other coordinate tilts.
+            gap = min(tilt - grid[0], grid[-1] - tilt)
+            sine = math.hypot(component, w) * math.sin(gap)
+            if sine < math.sin(half_angle) and not math.isclose(
+                sine, math.sin(half_angle), rel_tol=1e-15
+            ):
+                raise ValueError("half_angle must fit inside the angle window")
         reach = math.tan(half_angle)
         # Why: With tan(theta_y) = reach sin(a) and tan(theta_x) = reach cos(a) b, the
         # Why: cone is a rectangle in a and b, and each side needs only its own grid.
@@ -197,7 +219,14 @@ class FarField:
             kx=min(3, len(self.theta_y) - 1),
             ky=min(3, len(self.theta_x) - 1),
         )
-        values = surface.ev(np.arctan(ty), np.arctan(tx)) / (1 + tx**2 + ty**2) ** 1.5
+        denominator = (1 + tx**2 + ty**2) ** 1.5
+        if x or y:
+            # Why: Rotate the local cone onto (u, v, w) by the shortest turn.
+            # Why: This preserves solid angle, unlike adding deflection angles.
+            dot = u * tx + v * ty
+            factor = 1 - dot / (1 + w)
+            tx, ty = (tx + u * factor) / (w - dot), (ty + v * factor) / (w - dot)
+        values = surface.ev(np.arctan(ty), np.arctan(tx)) / denominator
         rows = (reach * np.cos(a)) ** 2 * values
         return float(around @ rows @ along)
 

@@ -14,6 +14,7 @@
 
 - `FiniteMode.edge_losses` gives the net power loss through each edge. ([#250](https://github.com/oakb1ack/caladan/issues/250))
 - `CarrierMap` splits `recombined` into `defect`, `radiative` and `auger`. ([#264](https://github.com/oakb1ack/caladan/issues/264))
+- `FarField.power_fraction` accepts a tilted collection axis on either surface. ([#258](https://github.com/oakb1ack/caladan/issues/258))
 - A [benchmark](benchmarks/finite_3d) compares small finite crystals with Meep in full 3D. The lasing mode agrees, but the gap to the next mode is too large. ([#194](https://github.com/oakb1ack/caladan/issues/194))
 - `FarField.encircled_angle` finds the cone enclosing a given fraction of reference power. ([#257](https://github.com/oakb1ack/caladan/issues/257))
 - `group_velocity` computes signed slopes in m/s along a path of wavevectors. ([#254](https://github.com/oakb1ack/caladan/issues/254))
