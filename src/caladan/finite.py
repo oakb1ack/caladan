@@ -65,24 +65,36 @@ class FiniteMode:
     def edge_loss(self) -> float:
         """Power lost through the four cavity edges, in inverse metres.
 
-        This is the light that arrives minus the light that the edges send back.
+        This is the sum of edge_losses.
         """
-        rx, sx, ry, sy = self.faces
-        returning = (rx[:, 0], sx[:, -1], ry[0], sy[-1])
-        return self._leaving - self._flux(returning)
+        return sum(self.edge_losses.values())
 
     @property
-    def _leaving(self) -> float:
-        """Power that arrives at the four edges, in inverse metres."""
-        rx, sx, ry, sy = self.faces
-        return self._flux((rx[:, -1], sx[:, 0], ry[-1], sy[0]))
+    def edge_losses(self) -> dict[str, float]:
+        """Net power lost through each edge, in inverse metres.
 
-    def _flux(self, edges) -> float:
+        The keys are left, right, lower and upper, the order of reflectivity in
+        solve_finite. Each value is the light that arrives at the edge minus the
+        light that the edge sends back.
+        """
+        rx, sx, ry, sy = self.faces
+        returning = self._flux((rx[:, 0], sx[:, -1], ry[0], sy[-1]))
+        names = ("left", "right", "lower", "upper")
+        net = (self._arriving - returning).tolist()
+        return dict(zip(names, net, strict=True))
+
+    @property
+    def _arriving(self) -> np.ndarray:
+        """Power that arrives at each edge, in inverse metres."""
+        rx, sx, ry, sy = self.faces
+        return self._flux((sx[:, 0], rx[:, -1], sy[0], ry[-1]))
+
+    def _flux(self, edges) -> np.ndarray:
         # Reference: Liang 2012 Eqs. 28-29, on the faces and cells of the grid.
-        power = [np.vdot(face, face).real for face in edges]
+        power = np.array([np.vdot(face, face).real for face in edges])
         dx, dy = self._cell
-        total = (power[0] + power[1]) / dx + (power[2] + power[3]) / dy
-        return float(total / np.vdot(self.fields, self.fields).real)
+        total = np.vdot(self.fields, self.fields).real
+        return power / (np.array([dx, dx, dy, dy]) * total)
 
     @property
     def upward_loss(self) -> float:
@@ -109,7 +121,7 @@ class FiniteMode:
         lost = self.edge_loss + self.surface_loss
         # Why: Between good mirrors even a uniform mode loses nothing. A fifth of the
         # Why: loss without returning light keeps it, but not modes that vary fast.
-        return max(lost, (self._leaving + self.surface_loss) / 5) / 2
+        return max(lost, (self._arriving.sum() + self.surface_loss) / 5) / 2
 
     @property
     def absorption_loss(self) -> float:
