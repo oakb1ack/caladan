@@ -22,6 +22,7 @@ from benchmarks.checkpoints import Checkpoints, fingerprint
 from benchmarks.cwt3d import run as cwt3d
 from benchmarks.fan_2002 import run as fan
 from benchmarks.gehrsitz_2000 import run as gehrsitz
+from benchmarks.group_index import run as group_index
 from benchmarks.liang_2011 import offset, tracking
 from benchmarks.liang_2011 import run as liang_2011
 from benchmarks.liang_2012 import beam, beam_figure, refinement, spectrum, thresholds
@@ -185,6 +186,16 @@ def records() -> list[Record]:
             ("x", "nm"),
             {"caladan": (1e-8, 0)},
             {"caladan": lambda row: row["sample"]},
+        ),
+        Record(
+            "group_index/results.csv",
+            lambda: printed(group_index.main),
+            ("indices", "mode", "method", "step"),
+            {
+                "wavelength_nm": (1e-8, 0),
+                "phase_index": (1e-11, 0),
+                "group_index": (1e-9, 0),
+            },
         ),
         Record(
             "liang_2011/results.csv",
