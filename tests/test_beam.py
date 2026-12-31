@@ -317,10 +317,11 @@ class LiangBeamTests(unittest.TestCase):
 
     @classmethod
     def setUpClass(cls):
-        cls.modes = {}
+        cls.modes, cls.couplings = {}, {}
         for shape in ("CC", "ET"):
             device = structure(shape)
             terms = cal.solve_coupling(device, cutoff=10)
+            cls.couplings[shape] = terms
             bands = cal.solve_periodic(terms, cal.solve_bragg(device))
             target = LENGTH * (bands[0].detuning - 1j * bands[0].amplitude_loss)
             for n in (14, 28, 56):
@@ -478,9 +479,9 @@ class LiangBeamTests(unittest.TestCase):
 
     def test_mode_carries_the_coupling_that_produced_it(self):
         circular, triangular = (self.modes[shape, 28] for shape in ("CC", "ET"))
-        device = structure("CC")
-        terms = cal.solve_coupling(device, cutoff=10)
-        np.testing.assert_array_equal(circular.coupling.waves, terms.waves)
+        terms = self.couplings["CC"]
+        self.assertIs(circular.coupling, terms)
+        self.assertIs(triangular.coupling, self.couplings["ET"])
         with self.assertRaises(AssertionError):
             np.testing.assert_allclose(triangular.coupling.waves, terms.waves)
         theta = np.radians(np.linspace(-2, 2, 21))
