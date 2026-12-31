@@ -10,8 +10,9 @@ Install [Caladan](../README.md#install) and run the commands from the repository
 | `python examples/circular_hole.py` | Check the Fourier harmonics of a circular hole. |
 | `python examples/algaas.py` | Find dispersive band edges with AlGaAs materials. |
 | `python examples/tabulated_index.py` | Use tabulated optical constants in a dispersive Bragg calculation. |
-| `python examples/traced_hole.py` | Trace a synthetic micrograph and use the polygon in a calculation. |
-| `python examples/double_lattice.py` | Vary the displacement between two holes and inspect feedback. |
+| `python examples/traced_hole.py` | Trace a synthetic micrograph into a polygon. |
+| `python examples/double_lattice.py` | Vary the displacement between two holes. |
+| `python examples/mirror_angles.py` | Mirror reflection versus angle. |
 | `python examples/draw_structure.py structure.png` | Draw the vertical mode and unit cell. Requires Matplotlib. |
 
 ## Compare modes and beams
@@ -22,7 +23,7 @@ Install [Caladan](../README.md#install) and run the commands from the repository
 | `python examples/near_gamma_bands.py` | Axial/diagonal bands. |
 | `python examples/band_curvature.py` | Curvature tensor of band A at Γ for two hole shapes. |
 | `python examples/track_modes.py` | Follow physical modes through a change in loss ranking. |
-| `python examples/cell_field.py modes.png` | See the field inside one period. Omit the filename for text only. |
+| `python examples/cell_field.py modes.png` | Field inside one period. Omit the filename for text only. |
 | `python examples/far_field.py beams.png` | Compare circular and triangular holes. Omit the filename for text only. |
 | `python examples/polarization_winding.py` | Count turns of the polarization axis around the beam center. |
 | `python examples/group_velocity.py` | Group velocity of band A near Γ. |
