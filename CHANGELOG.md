@@ -20,6 +20,7 @@
 - `group_velocity` computes signed slopes in m/s along a path of wavevectors. ([#254](https://github.com/oakb1ack/caladan/issues/254))
 - `band_curvature` estimates the curvature tensor of an isolated band at Γ. ([#253](https://github.com/oakb1ack/caladan/issues/253))
 - `solve_stack` accepts an incidence `angle` and TE or TM `polarization`. ([#233](https://github.com/oakb1ack/caladan/issues/233))
+- `save_results` stores light–current curves and gain media. ([#231](https://github.com/oakb1ack/caladan/issues/231))
 - `solve_leaky_te` estimates substrate leakage of a lossless vertical guide. ([#75](https://github.com/oakb1ack/caladan/issues/75))
 - `solve_far_field` includes refraction when given `structure`, and computes the lower beam with `surface="lower"`. ([#195](https://github.com/oakb1ack/caladan/issues/195)) ([#203](https://github.com/oakb1ack/caladan/issues/203))
 - `FarField.sidelobe_suppression` compares peak intensities inside and outside a main-lobe mask in dB. ([#261](https://github.com/oakb1ack/caladan/issues/261))
@@ -37,8 +38,6 @@
 - `Coupling.repeated` holds the contribution of repeated scattering.
 - `solve_coupling` warns when large holes make repeated scattering diverge.
 - `solve_coupling` warns when a guided TM mode is close enough to a band edge to change its loss. ([#364](https://github.com/oakb1ack/caladan/issues/364))
-
-- `save_results` stores light–current curves and gain media. ([#231](https://github.com/oakb1ack/caladan/issues/231))
 
 ### Fixed
 

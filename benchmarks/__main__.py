@@ -537,6 +537,10 @@ def main(arguments=None) -> int:
                 print(f"  {path}")
         return 0
 
+    # Why: The report is written after minutes of computing, too late for this mistake.
+    if args.json and (args.json.exists() or not args.json.parent.is_dir()):
+        parser.error(f"--json needs a new file in an existing directory: {args.json}")
+
     checkpoints = None
     if args.checkpoint_dir is not None:
         try:

@@ -112,6 +112,22 @@ class CompareTests(unittest.TestCase):
                 if value in ("nan", "inf"):
                     self.assertEqual(change["change"], value)
 
+    def test_json_path_is_checked_before_computing(self):
+        def compute():
+            self.fail("computed before checking the path")
+
+        record = Record("x.csv", compute, ("case",), {})
+        with (
+            TemporaryDirectory() as directory,
+            patch("benchmarks.__main__.records", return_value=[record]),
+        ):
+            old = Path(directory) / "old.json"
+            old.write_text("kept")
+            for path in (old, Path(directory) / "missing" / "new.json"):
+                with self.subTest(path=path.name), self.assertRaises(SystemExit):
+                    self.run_main("--json", str(path))
+            self.assertEqual(old.read_text(), "kept")
+
     def test_json_comparison_error(self):
         record = Record("x.csv", list, ("case",), {})
         with (

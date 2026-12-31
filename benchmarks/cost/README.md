@@ -28,7 +28,7 @@ The default call took 1314 ms before [#397](https://github.com/oakb1ack/caladan/
 
 ## Report a slowdown
 
-Run this single 32-section case on Linux at both the last fast commit and the suspect commit. Use the same idle machine and dependency versions. Activate the editable install for each checkout.
+Run this case on Linux at the last fast commit and the suspect commit, on the same idle machine with the same dependencies. Activate the editable install of each checkout.
 
 ```sh
 export OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 OMP_NUM_THREADS=1
@@ -38,6 +38,6 @@ python -c 'import platform, numpy, scipy, caladan; print(platform.python_version
 python -m benchmarks.cost.run 10 16 32 1 1
 ```
 
-Include both outputs and any changes to the thread settings. Check that the module path points to each checkout. After the six case fields, the row gives three times in ms after one warmup, peak process memory in MiB, overlap and power loss (/m). Compare median times. Memory includes coupling assembly, which the timer excludes.
+Include both outputs. Check that the module path points to each checkout. After the six case fields, the row gives three times in ms after one warmup, peak process memory in MiB, overlap and power loss (/m). Compare median times. Memory includes coupling assembly, which the timer excludes.
 
-Each run checks that the mode is resolved and its overlap with the 48-section reference exceeds 0.99. Compare power loss across revisions too. If it changes appreciably, check the fields before attributing the timing difference to a slowdown.
+Each run checks that the mode is resolved and its overlap with the 48-section reference exceeds 0.99. Compare power loss across revisions too.

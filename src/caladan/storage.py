@@ -115,9 +115,9 @@ def save_results(
 
     results maps names to couplings, periodic, finite or lasing modes, far fields,
     light–current curves or Bragg references, or to lists, tuples and dictionaries of
-    them. Names must be valid Python identifiers. settings holds the arguments of the solvers, such as
-    {"cutoff": 10, "sections": 28}. Results do not remember them, so list every one
-    that differs from its default. For a light–current curve, include the GainMedium,
+    them. Names must be valid Python identifiers. settings holds the arguments of the
+    solvers, such as {"cutoff": 10, "sections": 28}. Results do not remember them, so
+    list every one that differs from its default. For a light–current curve, include the GainMedium,
     the current and the injection_efficiency.
 
     Write a temporary file in the destination directory and atomically replace

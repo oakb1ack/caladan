@@ -55,6 +55,7 @@ jobs:
       - run: python tools/check.py
         env:
           RUFF_OUTPUT_FORMAT: github
+      - run: python -m unittest tools.test_labels tools.test_audit_periodic
       # Why: The runner's shellcheck changes with its image, so only actionlint's rules run.
       - name: Check the workflows
         if: "!cancelled()"

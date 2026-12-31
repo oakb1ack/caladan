@@ -15,9 +15,9 @@ class Incidence:
     """Response to a unit plane wave that enters from one side.
 
     reflection and transmission are complex amplitudes of the electric field along
-    the layers, at the outer faces of the stack. reflectance, transmittance and absorbed are fractions of the
-    incident power. absorbed lists the layers from bottom to top and is negative
-    in a layer with gain.
+    the layers, at the outer faces of the stack. reflectance, transmittance and absorbed
+    are fractions of the incident power. absorbed lists the layers from bottom to top
+    and is negative in a layer with gain.
     """
 
     reflection: complex

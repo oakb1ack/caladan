@@ -21,7 +21,7 @@ def results():
     reference = cal.solve_bragg(guide)
     bands = cal.solve_periodic(terms, reference)
     (mode,) = cal.solve_finite(terms, 70e-6, sections=4, target=-5)
-    angles = np.linspace(-0.02, 0.02, 5)
+    angles = np.linspace(-0.01, 0.01, 7)
     beam = cal.solve_far_field(mode, angles, angles)
     return {
         "structure": guide,
@@ -62,6 +62,7 @@ def others(guide, reference, mode, beam):
         "convergence": cal.Convergence(study, study, study),
         "estimate": study.estimate("wavelength"),
         "stokes": beam.stokes(),
+        "moments": beam.angular_moments(),
         "cell": cal.solve_cell_field(
             guide, mode.fields[:, 0, 0], 0, points=2, cutoff=1
         ),

@@ -103,7 +103,7 @@ def measure(mode, surface, near, steps):
     u, v = np.meshgrid((-1, 0, 1), (-1, 0, 1))
     terms = np.stack([u * 0 + 1, u, v, u * u, u * v, v * v], axis=-1).reshape(9, 6)
     part = log[i - 1 : i + 2, j - 1 : j + 2].ravel()
-    _, a, b, aa, ab, bb = np.linalg.lstsq(terms, part)[0]
+    _, a, b, aa, ab, bb = np.linalg.lstsq(terms, part, rcond=None)[0]
     du, dv = np.linalg.solve([[2 * aa, ab], [ab, 2 * bb]], [-a, -b])
     peak = x[j] + du * (x[1] - x[0]), y[i] + dv * (y[1] - y[0])
     widths = []

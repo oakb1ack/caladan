@@ -1,6 +1,6 @@
 # Contributing to Caladan
 
-Search [issues](https://github.com/oakb1ack/caladan/issues) and [pull requests](https://github.com/oakb1ack/caladan/pulls) first. Report a wrong result with the smallest structure that reproduces it, the versions, the result and the source of the expected value. Discuss a new solver, convention or breaking change in an issue before writing it.
+Search [issues](https://github.com/oakb1ack/caladan/issues) and [pull requests](https://github.com/oakb1ack/caladan/pulls) first. Report a wrong result with the smallest structure that reproduces it, the versions, the result and the source of the expected value. Discuss a new solver, convention or breaking change in an issue first. [Report a slowdown](benchmarks/cost/README.md#report-a-slowdown).
 
 ## Set up
 
@@ -9,8 +9,6 @@ python -m venv .venv
 source .venv/bin/activate   # Windows: .venv\Scripts\Activate.ps1
 python -m pip install -e . -r tools/requirements.txt
 ```
-
-[Report a slowdown](benchmarks/cost/README.md#report-a-slowdown).
 
 ## Prepare a change
 
