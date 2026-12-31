@@ -170,6 +170,8 @@ def solve_carriers(
     edge_velocity (m/s) is the surface recombination velocity, for all sides or for
     the left, right, lower and upper one, the order of reflectivity in solve_finite.
     Zero is a side that carriers cannot pass. Infinity keeps the density there at zero.
+    The loss at a side converges only once the cells are narrower than the diffusion
+    length, often about 1 µm. Wider cells underestimate it.
     """
     sides = _lengths(length)
     _positive(thickness, "thickness")

@@ -7,6 +7,7 @@ python -m benchmarks.wenzel_2025.run
 python -m benchmarks.wenzel_2025.thresholds
 python -m benchmarks.wenzel_2025.linewidth
 python -m benchmarks.wenzel_2025.hole_burning
+python -m benchmarks.wenzel_2025.surface_recombination
 ```
 
 | | Air, paper | Caladan | InGaP, paper | Caladan |
@@ -26,6 +27,6 @@ Thresholds and linewidths are for a side of 500 µm. The largest difference in a
 - The paper scatters light once, so the comparison uses `repeated=False`. The default raises the diagonal for air from 761 to 959 /cm.
 - The paper's margin for InGaP most likely belongs to a mode that its grid does not resolve. On that grid Caladan finds such a mode with a margin of 1.56 /cm.
 - The paper's free-carrier losses are about 10% lower, because they lack the factor n_a/n_eff of its Eq. 70.
-- The paper leaves out spatial hole burning, so [hole_burning.csv](hole_burning.csv) has no published reference. It predicts that a second mode of the air device lases at 2.66 A for a side of 800 µm. With 42 instead of 28 sections this falls to 2.57 A.
+- The paper leaves out spatial hole burning, so [hole_burning.csv](hole_burning.csv) has no published reference. With a side of 800 µm, a second mode lases at 2.66 A (28 sections) or 2.57 A (42). [Absorbing sides](surface_recombination.csv) lower this by 0.07%, but sections miss over 90% of that loss ([#448](https://github.com/oakb1ack/caladan/issues/448)).
 
 [results.csv](results.csv), [thresholds.csv](thresholds.csv) and [linewidth.csv](linewidth.csv) hold every compared quantity.

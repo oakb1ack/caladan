@@ -257,6 +257,10 @@ def solve_operating_point(
     layers of the cavity. It is averaged over the sections. The other arguments are
     those of solve_lasing and solve_carriers. count is the number of rivals.
 
+    The carriers have one density in each section. Sections are usually much wider than
+    the diffusion length, so the loss through edge_velocity comes out too low, by about
+    seven times for absorbing sides and 28 sections across 300 µm.
+
     Without start, the mode with the lowest loss before depletion lases. Give the
     operating point at a slightly lower current as start to follow the same mode.
     That also helps far above threshold. Raise RuntimeError if the iteration does
