@@ -40,6 +40,10 @@
 | `python examples/pump_shapes.py` | Equal-current pump profiles. |
 | `python examples/electrode.py` | Mode discrimination versus electrode diameter. |
 | `python examples/light_current.py` | Power leaving each surface as current increases. |
+| `python examples/threshold_gain.py` | Material gain required with a doped cladding. |
+| `python examples/carriers.py` | Carrier density and current at threshold. |
+| `python examples/electrode.py` | Effect of electrode diameter on mode discrimination. |
+| `python examples/light_current.py` | Collected power versus current and numerical aperture. |
 
 ## Longer studies
 
