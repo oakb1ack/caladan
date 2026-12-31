@@ -19,8 +19,9 @@
 
 | Command | What to look for |
 |---|---|
-| `python examples/design.py` | Rank four designs by power loss margin. The longer `--full --plot design.png` sweep needs Matplotlib for the plot. |
+| `python examples/design.py` | Rank by power loss margin. Plot with `--full --plot design.png`. |
 | `python examples/near_gamma_bands.py` | Axial/diagonal bands. |
+| `python examples/spectrometer.py` | Resolve spectral lines. |
 | `python examples/band_curvature.py` | Curvature tensor of band A at Γ for two hole shapes. |
 | `python examples/track_modes.py` | Follow physical modes through a change in loss ranking. |
 | `python examples/cell_field.py modes.png` | See the field inside one period. Omit the filename for text only. |
