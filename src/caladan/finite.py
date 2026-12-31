@@ -216,9 +216,13 @@ class FiniteMode:
         Without spreading the equations hold only first derivatives, so they need
         this to be small against the loss that separates one mode from the next.
         """
+        return self._dropped(*self._steps())
+
+    def _dropped(self, y: float, x: float) -> float:
+        """Return dropped_detuning for given steps between cells."""
         if self.coupling.beta is None:
             raise ValueError("mode.coupling lacks beta; use solve_coupling")
-        (dx, dy), (y, x) = self._cell, self._steps()
+        dx, dy = self._cell
         return float((x / dx**2 + y / dy**2) / (2 * self.coupling.beta))
 
     @property
@@ -241,9 +245,11 @@ class FiniteMode:
 
         With spreading, the equations include that detuning, so only roughness counts.
         """
-        limit = 0.25 * self._allowance
-        described = self.spreading or self.dropped_detuning < limit
-        return bool(self.roughness < 0.3 and described)
+        return self.roughness < 0.3 and (self.spreading or self._is_slow())
+
+    def _is_slow(self, limit: float = 0.25) -> bool:
+        """Whether the envelope equations describe the mode without spreading."""
+        return bool(self.dropped_detuning < limit * self._allowance)
 
 
 def _search(operator, count, tol, start):

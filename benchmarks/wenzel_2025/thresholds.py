@@ -23,11 +23,18 @@ LENGTHS = [int(r["length_um"]) for r in table(run.HERE / "figure7.csv")]
 
 
 def coupling(feature, matrix="caladan"):
-    """Return the coupling of a device, or the printed matrix of the paper."""
+    """Return the coupling of a device, or the printed matrix of the paper.
+
+    The matrix "averaged" is the printed one with equal blocks for x and y, as the
+    symmetry of the feature requires.
+    """
     computed = run.solve(run.device(feature))
     if matrix == "caladan":
         return computed
     printed = 100 * run.published(feature)
+    if matrix == "averaged":
+        swapped = [2, 3, 0, 1]
+        printed = (printed + printed[np.ix_(swapped, swapped)]) / 2
     adjoint = printed.conj().T
     # Why: Without absorption, only radiation makes the matrix not Hermitian.
     return cal.Coupling(
