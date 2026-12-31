@@ -1,6 +1,7 @@
 """Run each test file in its own process, several at a time."""
 
 import argparse
+import json
 import math
 import os
 import re
@@ -96,6 +97,9 @@ def main(arguments=None):
     parser.add_argument(
         "--timeout", type=float, help="seconds per file (default: unlimited)"
     )
+    parser.add_argument(
+        "--report", type=Path, metavar="FILE", help="write per-file results as JSON"
+    )
     options = parser.parse_args(arguments)
     if options.jobs is not None and options.jobs < 1:
         parser.error("--jobs must be at least 1")
@@ -116,6 +120,7 @@ def main(arguments=None):
         print(f"FAILED no test files matching {pattern} in {tests_dir}")
         return True
     start, failed = time.perf_counter(), []
+    results = {}
     with ThreadPoolExecutor(options.jobs) as pool:
         run_file = partial(run, timeout=options.timeout)
         futures = [pool.submit(run_file, files[name]) for name in names]
@@ -126,11 +131,20 @@ def main(arguments=None):
             else:
                 reason = problem(code, output, options.no_skips)
             print(f"{seconds:6.1f} s  {name}  {reason or 'ok'}", flush=True)
+            skips = re.findall(r"^.*\.\.\. skipped .*$", output, re.M)
+            if options.report:
+                results[name] = {
+                    "seconds": seconds,
+                    "exit_code": code,
+                    "skips": skips,
+                    "failure": reason,
+                    "output": output if reason else "",
+                }
             if reason:
                 failed.append(name)
                 print(output, flush=True)
             else:
-                for line in re.findall(r"^.*\.\.\. skipped .*$", output, re.M):
+                for line in skips:
                     print(f"          {line.strip()}")
     print(f"{len(names)} files in {time.perf_counter() - start:.0f} s")
     if failed:
@@ -138,6 +152,10 @@ def main(arguments=None):
         failed.sort(key=order.get)
         print(f"FAILED {' '.join(failed)}")
         print(f"Rerun with python tools/test.py {' '.join(failed)}")
+    if options.report:
+        options.report.write_text(
+            json.dumps(results, indent=2, sort_keys=True) + "\n", encoding="utf-8"
+        )
     return bool(failed)
 
 
