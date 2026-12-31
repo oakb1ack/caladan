@@ -27,6 +27,13 @@
 | `python examples/cell_field.py modes.png` | See the field inside one period. Omit the filename for text only. |
 | `python examples/far_field.py beams.png` | Compare hole shapes. Omit the filename for text. |
 | `python examples/circular_polarization.py` | S3 on both surfaces. |
+| `python examples/design.py` | Rank four designs by loss margin. Plot the full sweep with `--full --plot design.png`. |
+| `python examples/near_gamma_bands.py` | Axial/diagonal bands. |
+| `python examples/mode_units.py` | Wavelength and power loss conversions. |
+| `python examples/band_curvature.py` | Curvature tensor of band A at Γ for two hole shapes. |
+| `python examples/track_modes.py` | Track modes as loss rankings change. |
+| `python examples/cell_field.py modes.png` | One cell’s field. Omit filename for text. |
+| `python examples/far_field.py beams.png` | Circular versus triangular holes. Omit filename for text. |
 | `python examples/polarization_winding.py` | Count turns of the polarization axis around the beam center. |
 | `python examples/group_velocity.py` | Group velocity of band A near Γ. |
 | `python examples/refraction.py` | Compare collection with and without angle-dependent refraction. |
