@@ -1,0 +1,45 @@
+name: NumPy and SciPy prereleases
+
+on:
+  schedule:
+    - cron: "37 6 * * 3"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compatibility:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      # Reproduce from the repository root in a fresh Python 3.14 virtual
+      # environment by running the following three shell blocks in order.
+      - name: Resolve binary wheels
+        run: |
+          python -m pip install --pre --only-binary=:all: \
+            --extra-index-url https://pypi.anaconda.org/scientific-python-nightly-wheels/simple numpy scipy
+      - name: Report wheel availability
+        run: |
+          python -m pip install packaging
+          python - <<'PY'
+          from importlib.metadata import version
+          from packaging.version import Version
+
+          for name in ("numpy", "scipy"):
+              resolved = Version(version(name))
+              print(name, resolved)
+              if not resolved.is_prerelease:
+                  print(f"::warning::No newer compatible {name} prerelease wheel resolved. Testing stable {resolved}.")
+          PY
+          python -m pip install --no-deps .
+          python -m pip check
+      - name: Test solvers and storage
+        run: |
+          python tools/test.py test_mode.py test_coupling.py test_finite.py test_storage.py

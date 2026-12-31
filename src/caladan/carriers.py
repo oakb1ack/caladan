@@ -110,8 +110,16 @@ class GainMedium:
 
     def recombination(self, density):
         """Carriers lost without stimulated emission, in m⁻³ s⁻¹."""
+        return sum(self.recombination_terms(density))
+
+    def recombination_terms(self, density):
+        """Defect, radiative and Auger recombination, each in m⁻³ s⁻¹.
+
+        These are density / lifetime, radiative · density² and auger · density³. They
+        sum to recombination.
+        """
         n = _density(density)
-        return n / self.lifetime + self.radiative * n**2 + self.auger * n**3
+        return n / self.lifetime, self.radiative * n**2, self.auger * n**3
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -120,6 +128,12 @@ class CarrierMap:
 
     injected, recombined, stimulated and escaped count carriers per second in the
     whole map. The last three sum to injected. escaped is what the sides take.
+
+    defect, radiative and auger are the parts of recombined, also in carriers per
+    second. Each is GainMedium.recombination_terms summed over the cells, times the
+    cell area and the thickness of all active layers. radiative counts spontaneous
+    emission only, because stimulated is separate. When constructing a map by
+    hand, omitted contributions are NaN.
     """
 
     density: np.ndarray
@@ -127,6 +141,9 @@ class CarrierMap:
     recombined: float
     stimulated: float
     escaped: float
+    defect: float = math.nan
+    radiative: float = math.nan
+    auger: float = math.nan
 
 
 def solve_carriers(
@@ -208,12 +225,14 @@ def solve_carriers(
     if np.linalg.norm(error) > 1e-9 * np.linalg.norm(rates):
         raise RuntimeError("the carrier density did not converge")
     volume = math.prod(sides) * thickness * unit / n.size
+    terms = medium.recombination_terms(n * unit)
     return CarrierMap(
         n.reshape(current.shape) * unit,
         float(volume * pumped.sum()),
         float(volume * medium.recombination(n * unit).sum() / unit),
         float(volume * np.sum(flux * medium.gain(n * unit))),
         float(volume * np.sum(escape * n)),
+        *(float(volume * term.sum() / unit) for term in terms),
     )
 
 

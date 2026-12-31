@@ -29,10 +29,37 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.14"
-      - run: python -m pip install . -r tools/requirements.txt
+      - name: Install the editable checkout
+        run: |
+          python -m venv .venv
+          source .venv/bin/activate
+          python -m pip install -e . -r tools/requirements.txt
+          echo "$VIRTUAL_ENV/bin" >> "$GITHUB_PATH"
+      - name: Import outside the checkout
+        working-directory: ${{ runner.temp }}
+        run: |
+          python -I - <<'PY'
+          import os
+          import tomllib
+          from importlib.metadata import version
+          from pathlib import Path
+
+          import caladan
+
+          root = Path(os.environ["GITHUB_WORKSPACE"])
+          project = tomllib.loads((root / "pyproject.toml").read_text())
+          assert Path(caladan.__file__).samefile(root / "src/caladan/__init__.py")
+          assert caladan.__version__ == version("caladan") == project["project"]["version"]
+          PY
+      - run: python -m unittest discover -s tests -p test_mode.py -k test_liang_bragg_reference
       - run: python tools/check.py
         env:
           RUFF_OUTPUT_FORMAT: github
+      - run: python -m unittest tools.test_labels tools.test_audit_periodic
+      # Why: The runner's shellcheck changes with its image, so only actionlint's rules run.
+      - name: Check the workflows
+        if: "!cancelled()"
+        run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -shellcheck=
 
   test:
     name: Python ${{ matrix.python }}${{ matrix.label }}
@@ -72,7 +99,12 @@ jobs:
             echo "OPENBLAS_CORETYPE=Haswell" >> "$GITHUB_ENV"
           fi
           echo "OPENBLAS_VERBOSE=2" >> "$GITHUB_ENV"
-      - run: python tools/test.py
+      - run: python tools/test.py --report test-results.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: tests-${{ matrix.os }}-py${{ matrix.python }}-${{ strategy.job-index }}-${{ github.run_attempt }}
+          path: test-results.json
 
   package:
     name: Built package
@@ -99,7 +131,12 @@ jobs:
           cp -r tests benchmarks examples tools README.md "$RUNNER_TEMP/check"
           cd "$RUNNER_TEMP/check"
           python -c "import caladan; print(caladan.__file__); assert 'site-packages' in caladan.__file__"
-          python tools/test.py --no-skips
+          python tools/test.py --no-skips --report "$GITHUB_WORKSPACE/test-results.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: tests-wheel-${{ github.run_attempt }}
+          path: test-results.json
 
   required:
     name: PR checks

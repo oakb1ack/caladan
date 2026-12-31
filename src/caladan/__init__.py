@@ -2,7 +2,7 @@
 
 from importlib.metadata import version as _version
 
-from .beam import FarField, Stokes, solve_far_field
+from .beam import BeamMoments, FarField, Stokes, solve_far_field
 from .burning import (
     ModeLimit,
     OperatingPoint,
@@ -62,6 +62,7 @@ __version__ = _version("caladan")
 
 __all__ = [
     "__version__",
+    "BeamMoments",
     "BraggReference",
     "CarrierMap",
     "CellField",

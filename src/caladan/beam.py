@@ -1,6 +1,7 @@
 """Far field of a finite cavity in the exp(-i omega t) convention."""
 
 import math
+import warnings
 from dataclasses import dataclass
 from functools import cache
 
@@ -8,6 +9,7 @@ import numpy as np
 from scipy.constants import c
 from scipy.integrate import trapezoid
 from scipy.interpolate import RectBivariateSpline
+from scipy.optimize import brentq
 from scipy.special import roots_legendre
 
 from .coupling import _scattering, _transparent
@@ -79,6 +81,21 @@ class Stokes:
 
 
 @dataclass(frozen=True, slots=True, eq=False)
+class BeamMoments:
+    """Angular centroid (x, y) in radians and 2 by 2 covariance in radians squared.
+
+    widths are the major and minor standard deviations in radians. orientation
+    measures the major axis from +x toward +y in radians modulo π. It is NaN
+    when the two variances coincide to rounding.
+    """
+
+    centroid: np.ndarray
+    covariance: np.ndarray
+    widths: tuple[float, float]
+    orientation: float
+
+
+@dataclass(frozen=True, slots=True, eq=False)
 class FarField:
     """Complex Ex, Ey and Ez on a grid of deflection angles in radians.
 
@@ -112,6 +129,33 @@ class FarField:
         """Total intensity |x|^2 + |y|^2 + |z|^2."""
         return abs(self.x) ** 2 + abs(self.y) ** 2 + abs(self.z) ** 2
 
+    def sidelobe_suppression(self, main: np.ndarray) -> float:
+        """Peak intensity inside main relative to the peak outside, in dB.
+
+        main is a boolean mask indexed by [theta_y, theta_x]. Both regions must
+        contain samples and the main peak must be positive. Equal peaks give
+        zero, a stronger outside peak gives a negative value and a dark outside
+        region gives infinity. Refine the grid to resolve the sampled peaks.
+        A peak on the window boundary warns that the window may truncate a lobe.
+        """
+        self._check_steps()
+        intensity = self.intensity
+        main = np.asarray(main)
+        if main.shape != intensity.shape or main.dtype != bool:
+            raise ValueError("main must be a boolean mask matching the intensity grid")
+        if main.all() or not main.any():
+            raise ValueError("main must include and exclude samples")
+        inside, outside = intensity[main].max(), intensity[~main].max()
+        _positive(inside, "main peak")
+        peaks = np.where(
+            main, intensity == inside, (intensity == outside) & (outside > 0)
+        )
+        if peaks[[0, -1]].any() or peaks[:, [0, -1]].any():
+            warnings.warn("a peak lies on the angle window boundary", stacklevel=2)
+        if outside == 0:
+            return math.inf
+        return 10 * (math.log10(inside) - math.log10(outside))
+
     def radiant_intensity(self, power: float = 1) -> np.ndarray:
         """Power per steradian through the surface of a mode that loses power in total.
 
@@ -125,10 +169,15 @@ class FarField:
             raise ValueError("power must be finite and nonnegative")
         return power * self.peak * self.intensity
 
-    def power_fraction(self, half_angle: float | None = None) -> float:
+    def power_fraction(
+        self, half_angle: float | None = None, *, axis: tuple[float, float] = (0, 0)
+    ) -> float:
         """Share of the mode's lost power that leaves through the angle window.
 
-        half_angle limits it to a cone around the surface normal, in radians.
+        half_angle limits it to a cone around axis, defaulting to the outward
+        normal. Give axis as (theta_x, theta_y) in the device frame on either
+        surface. All angles are in radians. A tilted axis requires half_angle.
+        Raise ValueError if the grid does not cover the whole cone.
         Without a cone it approaches the share of upward_loss, or downward_loss for
         the lower surface, as the window grows. The side lobes of the aperture leave a
         tail that falls as one over the width of the window. The automatic angles miss
@@ -139,9 +188,11 @@ class FarField:
         """
         self._check_steps()
         if half_angle is None:
+            if tuple(axis) != (0, 0):
+                raise ValueError("a tilted axis requires half_angle")
             rows = trapezoid(self.radiant_intensity() * self._solid(), self.theta_x)
             return float(trapezoid(rows, self.theta_y))
-        return self._cone(self.radiant_intensity(), half_angle)
+        return self._cone(self.radiant_intensity(), half_angle, axis)
 
     def stokes(self, half_angle: float | None = None) -> Stokes:
         """Return polarization maps or collect a cone of half_angle radians.
@@ -151,6 +202,7 @@ class FarField:
         onto each ray. Looking toward the source with u right and v up, positive
         s3 rotates counterclockwise with time (u + i v for exp(-i omega t)).
         s1 compares u with v and s2 compares +45 with -45 degrees.
+        See examples/circular_polarization.py for a normal ray on both surfaces.
 
         On the map s0 equals intensity. For a cone, undo the ray rotations into
         the common analyzer frame and integrate incoherently over solid angle.
@@ -174,10 +226,25 @@ class FarField:
             *(np.asarray(self._cone(self.peak * value, half_angle)) for value in values)
         )
 
-    def _cone(self, density, half_angle):
-        edges = (*self.theta_x[[0, -1]], *self.theta_y[[0, -1]])
-        if not 0 < half_angle <= min(-edges[0], edges[1], -edges[2], edges[3]):
-            raise ValueError("half_angle must be positive and inside the angle window")
+    def _cone(self, density, half_angle, axis=(0, 0)):
+        x, y = axis
+        if not (abs(x) < math.pi / 2 and abs(y) < math.pi / 2):
+            raise ValueError("axis angles must lie inside (-pi/2, pi/2)")
+        # Why: In coordinates with outward z, both surfaces use the same slopes.
+        u, v = math.tan(x), math.tan(y)
+        w = 1 / math.sqrt(1 + u**2 + v**2)
+        u, v = u * w, v * w
+        if not 0 < half_angle < math.pi / 2:
+            raise ValueError("half_angle must lie inside (0, pi/2)")
+        for grid, tilt, component in ((self.theta_x, x, u), (self.theta_y, y, v)):
+            # Why: Each window edge is a plane through the origin. The angular
+            # Why: distance to it shrinks when the other coordinate tilts.
+            gap = min(tilt - grid[0], grid[-1] - tilt)
+            sine = math.hypot(component, w) * math.sin(gap)
+            if sine < math.sin(half_angle) and not math.isclose(
+                sine, math.sin(half_angle), rel_tol=1e-15
+            ):
+                raise ValueError("half_angle must fit inside the angle window")
         reach = math.tan(half_angle)
         # Why: With tan(theta_y) = reach sin(a) and tan(theta_x) = reach cos(a) b, the
         # Why: cone is a rectangle in a and b, and each side needs only its own grid.
@@ -195,7 +262,14 @@ class FarField:
             kx=min(3, len(self.theta_y) - 1),
             ky=min(3, len(self.theta_x) - 1),
         )
-        values = surface.ev(np.arctan(ty), np.arctan(tx)) / (1 + tx**2 + ty**2) ** 1.5
+        denominator = (1 + tx**2 + ty**2) ** 1.5
+        if x or y:
+            # Why: Rotate the local cone onto (u, v, w) by the shortest turn.
+            # Why: This preserves solid angle, unlike adding deflection angles.
+            dot = u * tx + v * ty
+            factor = 1 - dot / (1 + w)
+            tx, ty = (tx + u * factor) / (w - dot), (ty + v * factor) / (w - dot)
+        values = surface.ev(np.arctan(ty), np.arctan(tx)) / denominator
         rows = (reach * np.cos(a)) ** 2 * values
         return float(around @ rows @ along)
 
@@ -237,6 +311,37 @@ class FarField:
         x, y = 4 * math.pi * np.sqrt(area)
         return float(x), float(y)
 
+    def angular_moments(self) -> BeamMoments:
+        """Power-weighted moments of (theta_x, theta_y) over the sampled window.
+
+        Integrate intensity over solid angle on the whole angular grid, in device
+        coordinates on either surface. Extending the window can change the widths,
+        especially for a hard aperture. A dark window raises ValueError.
+        """
+        self._check_steps()
+        density = self.intensity * self._solid()
+
+        def integral(values):
+            return trapezoid(trapezoid(values * density, self.theta_x), self.theta_y)
+
+        total = integral(1)
+        _positive(total, "power in the angle window")
+        x, y = self.theta_x, self.theta_y[:, None]
+        centroid = np.array([integral(x), integral(y)]) / total
+        dx, dy = x - centroid[0], y - centroid[1]
+        cross = integral(dx * dy)
+        covariance = (
+            np.array([[integral(dx**2), cross], [cross, integral(dy**2)]]) / total
+        )
+        variances, axes = np.linalg.eigh(covariance)
+        minor, major = np.sqrt(np.maximum(variances, 0))
+        orientation = math.nan
+        if variances[1] - variances[0] > 32 * np.finfo(float).eps * variances[1]:
+            orientation = math.atan2(axes[1, 1], axes[0, 1]) % math.pi
+        return BeamMoments(
+            centroid, covariance, (float(major), float(minor)), orientation
+        )
+
     def _check_steps(self) -> None:
         """Raise if the angle steps cannot resolve the diffraction limit."""
         for angles, limit in zip(
@@ -260,6 +365,28 @@ class FarField:
         """Solid angle per d(theta_x) d(theta_y)."""
         tx, ty = np.tan(self.theta_x), np.tan(self.theta_y)[:, None]
         return (1 + tx**2) * (1 + ty**2) / (1 + tx**2 + ty**2) ** 1.5
+
+    def encircled_angle(self, fraction: float, reference: float) -> float:
+        """Half-angle in radians enclosing a fraction of the reference cone's power.
+
+        Both cones center on the outward surface normal. reference is a positive
+        half-angle in radians. Fractions 0 and 1 return 0 and reference. The
+        absolute power scale need not be known. Raise ValueError for a fraction
+        outside [0, 1], an unresolved or incomplete cone, or zero reference power.
+        """
+        if not 0 <= fraction <= 1:
+            raise ValueError("fraction must lie between 0 and 1")
+        self._check_steps()
+        density = self.intensity
+        total = self._cone(density, reference)
+        _positive(total, "reference power")
+        if fraction == 0 or fraction == 1:
+            return fraction * reference
+
+        def residual(angle):
+            return self._cone(density, angle) / total - fraction if angle else -fraction
+
+        return brentq(residual, 0, reference, xtol=reference * 1e-12)
 
     def divergence(self, level: float = 0.5) -> tuple[float, float]:
         """Full widths in radians of the cuts theta_y = 0 and theta_x = 0.

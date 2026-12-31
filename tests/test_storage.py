@@ -10,8 +10,31 @@ import numpy as np
 from stacks import PERIOD, liang_2011
 
 import caladan as cal
+from examples.carriers import WENZEL_2025
 
 AIR = cal.Material("air", 1)
+
+
+class ArchiveCompatibilityTests(unittest.TestCase):
+    def test_format_v1(self):
+        path = Path(__file__).parent / "fixtures" / "v1.npz"
+        loaded = cal.load_results(path)
+        self.assertEqual(loaded.caladan_version, "0.1.0")
+        self.assertEqual(loaded.settings, {"cutoff": 2})
+        self.assertEqual(loaded.structure.lattice.a1, (295e-9, 0.0))
+        bands = loaded.results["bands"]
+        self.assertEqual([band.label for band in bands], list("ABCD"))
+        selected = loaded.results["selected"]
+        self.assertIs(selected, bands[-1])
+        self.assertAlmostEqual(selected.power_loss, 110929.80591458318)
+        self.assertAlmostEqual(np.linalg.norm(selected.amplitudes), 1.0)
+        with np.load(path, allow_pickle=False) as archive:
+            metadata = json.loads(str(archive["metadata"][()]))
+        self.assertEqual(metadata["format_version"], 1)
+        self.assertEqual(metadata["units"]["length"], "m")
+        self.assertEqual(
+            metadata["units"]["wavenumber, coupling, detuning and loss"], "1/m"
+        )
 
 
 class StorageTests(unittest.TestCase):
@@ -112,6 +135,35 @@ class StorageTests(unittest.TestCase):
             loaded.results["reference"].mode.field(heights),
             self.results["reference"].mode.field(heights),
         )
+
+    def test_light_current_and_gain_medium(self):
+        reference = self.results["reference"]
+        mode = self.results["modes"][0]
+        settings = {
+            "medium": WENZEL_2025,
+            "current": np.linspace(0, 2, 9),
+            "injection_efficiency": 0.9,
+        }
+        curve = cal.solve_light_current(self.guide, reference, mode, **settings)
+        self.assertTrue(0 < curve.threshold_current < 2)
+        self.save(
+            {"curve": curve, "mode": mode, "reference": reference}, settings=settings
+        )
+        loaded = cal.load_results(self.path)
+        self.assert_same(loaded.settings, settings)
+        found = loaded.results["curve"]
+        self.assert_same(found, curve)
+        np.testing.assert_array_equal(found.output, found.upward + found.downward)
+        lases = found.current > found.threshold_current
+        self.assertTrue(np.any(lases) and not np.all(lases))
+        np.testing.assert_array_equal(found.output > 0, lases)
+        again = cal.solve_light_current(
+            loaded.structure,
+            loaded.results["reference"],
+            loaded.results["mode"],
+            **loaded.settings,
+        )
+        self.assert_same(again, curve)
 
     def test_every_shape(self):
         lattice = cal.Lattice((1.0, 0.0), (0.25, 1.1))

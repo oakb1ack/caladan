@@ -1,4 +1,11 @@
-"""Output power against current for a 300 um cavity with one quantum well."""
+"""Collect light from a 300 µm cavity with one quantum well.
+
+Hold the mode and beam shape fixed as current rises. An ideal objective in air
+accepts rays within asin(NA) after transmission through the cladding surface.
+power_fraction divides the transmitted cone power by all passive mode losses.
+Divide by the upward share of those losses to get the fraction of result.upward
+that reaches the objective. Counting upward escape twice would understate it.
+"""
 
 import math
 
@@ -40,7 +47,12 @@ medium = cal.GainMedium(
 reference = cal.solve_bragg(structure)
 mode = cal.solve_lasing(cal.solve_coupling(structure), LENGTH).modes[0]
 result = cal.solve_light_current(
-    structure, reference, mode, medium, np.linspace(0, 2, 9), injection_efficiency=0.9
+    structure,
+    reference,
+    mode,
+    medium,
+    np.r_[0, 0.1, 0.25:2.01:0.25],
+    injection_efficiency=0.9,
 )
 
 print(f"threshold {result.threshold_current:.3f} A, slope {result.slope:.3f} W/A")
@@ -50,3 +62,31 @@ for i, current in enumerate(result.current):
         f"{current:11.2f}  {result.density[i] / 1e24:18.2f}  {result.upward[i]:6.3f}"
         f"  {result.downward[i]:8.3f}  {result.edge[i]:8.3f}  {result.absorbed[i]:12.3f}"
     )
+
+assert mode.resolved
+apertures = (0.002, 0.005, 0.02, 0.04)
+upward_share = mode.upward_loss / mode.power_loss
+# Why: A wide cone around this narrow beam approaches normal Fresnel transmission.
+index = math.sqrt(structure.upper.epsilon.real)
+transmission = 4 * index / (index + 1) ** 2
+print(f"Wide cone limit for a paraxial beam: {transmission:.5f}")
+print("samples per axis   fraction of upward power at NA", *apertures)
+samples = []
+for points in (121, 241, 481):
+    angles = np.linspace(-0.041, 0.041, points)
+    beam = cal.solve_far_field(mode, angles, angles, structure=structure)
+    fractions = (
+        np.array([beam.power_fraction(math.asin(na)) for na in apertures])
+        / upward_share
+    )
+    samples.append(fractions)
+    print(f"{points:16d}", *(f"{f:.6f}" for f in fractions))
+
+np.testing.assert_allclose(samples[-2], samples[-1], atol=1e-4, rtol=0)
+assert np.all(np.diff(fractions) > 0)
+assert math.isclose(fractions[-1], transmission, rel_tol=0.02)
+collected = result.upward[:, None] * fractions
+assert np.all(collected[result.current < result.threshold_current] == 0)
+print("current (A)  collected power (W) at NA", *apertures)
+for current, powers in zip(result.current, collected, strict=True):
+    print(f"{current:11.2f}", *(f"{power:8.4f}" for power in powers))

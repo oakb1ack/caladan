@@ -179,7 +179,7 @@ def _without_bound(response, square, bound, limits):
     return result
 
 
-def _solve(apply, right, tolerance=1e-12, limit=200):
+def _solve(apply, right, tolerance, limit=200):
     """Solve apply(x) = right for all columns at once with block GMRES."""
     first, corner = np.linalg.qr(right)
     size, width = right.shape
@@ -288,7 +288,7 @@ class _Scattering:
         self.responses[radius] = pair
         return pair
 
-    def _sources(self, coefficients, cutoff, repeated=True):
+    def _sources(self, coefficients, cutoff, repeated=True, tolerance=1e-12):
         """Return the fields that the guided waves start and all that they polarize."""
         n = 2 * cutoff + 1
         count, degree = len(self.media), self.films.degree
@@ -331,15 +331,15 @@ class _Scattering:
         ):
             start[cutoff + x, cutoff + y, component, ..., wave] = self.profile
         start = start.reshape(-1, 4)
-        return start, polarize(_solve(scatter, start) if repeated else start)
+        return start, polarize(_solve(scatter, start, tolerance) if repeated else start)
 
-    def solve(self, coefficients, cutoff):
+    def solve(self, coefficients, cutoff, tolerance=1e-12):
         """Return the 4 × 4 matrix and the emitted Ex, Ey above and below the stack.
 
         coefficients(m, n) gives the permittivity of each film. cutoff bounds both
-        indices of every wave.
+        indices of every wave. tolerance is the relative residual.
         """
-        start, source = self._sources(coefficients, cutoff)
+        start, source = self._sources(coefficients, cutoff, tolerance=tolerance)
         count, degree = len(self.media), self.films.degree
         matrix = -(self.k**2) / (2 * self.beta) * start.T @ source.reshape(-1, 4)
         zero = source[cutoff, cutoff].reshape(3, count, degree, 4)[:2]

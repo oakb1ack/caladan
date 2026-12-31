@@ -168,6 +168,18 @@ class BandEdgeTests(unittest.TestCase):
                     self.assertGreater(rcwa[1] / ours[1], low)
                     self.assertLess(rcwa[1] / ours[1], high)
 
+    def test_bright_loss_of_a_thin_stack(self):
+        # Why: These are the errors in benchmarks/rcwa/README.md, at 397 orders and in
+        # Why: the limit of many orders, where the error falls as one over their radius.
+        for mode, error, limit in (("C", 1.32, 1.26), ("D", 1.36, 1.31)):
+            with self.subTest(mode=mode):
+                ours, fine = self.pair(band_edges.THIN, 1.0, mode)
+                coarse = self.rows[band_edges.THIN, 1.0, mode, "grcwa", "197"]
+                ratio = (397 / 197) ** 0.5
+                extrapolated = fine[1] - (coarse[1] - fine[1]) / (ratio - 1)
+                self.assertAlmostEqual(fine[1] / ours[1], error, delta=0.005)
+                self.assertAlmostEqual(extrapolated / ours[1], limit, delta=0.005)
+
     def test_dark_and_weak_modes(self):
         for case in self.cases([("CC", "A"), ("CC", "B")]):
             for result in self.pair(*case):
@@ -179,7 +191,7 @@ class BandEdgeTests(unittest.TestCase):
                 self.assertAlmostEqual(ours[1] / rcwa[1], 1, delta=0.08)
 
     def test_caladan_rows_are_current(self):
-        for hole, index in (("CC", 1.0), ("ET", 2.5)):
+        for hole, index in (("CC", 1.0), ("ET", 2.5), (band_edges.THIN, 1.0)):
             for mode, frequency, q in band_edges.caladan(hole, index):
                 recorded = self.rows[hole, index, mode.label, "caladan", "extrapolated"]
                 self.assertAlmostEqual(frequency, recorded[0], delta=2e-6)

@@ -92,6 +92,10 @@ class RectangleTests(unittest.TestCase):
             self.assertEqual(a.fields.shape, (4, 20, 24))
             self.assertAlmostEqual(a.value, b.value, delta=1e-8)
             self.assertAlmostEqual(a.edge_loss / b.edge_loss, 1, delta=1e-6)
+            losses = b.edge_losses
+            for x, y in (("left", "lower"), ("right", "upper")):
+                self.assertAlmostEqual(a.edge_losses[x] / losses[y], 1, delta=1e-6)
+                self.assertAlmostEqual(a.edge_losses[y] / losses[x], 1, delta=1e-6)
             np.testing.assert_allclose(
                 abs(a.fields), abs(b.fields[SWAP].swapaxes(1, 2)), atol=1e-7
             )

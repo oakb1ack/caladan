@@ -7,6 +7,7 @@ code is 1 if a result differs from its record by more than its limit.
 import argparse
 import csv
 import io
+import json
 import math
 import subprocess
 import sys
@@ -14,14 +15,17 @@ import time
 import warnings
 from collections.abc import Callable
 from contextlib import redirect_stdout
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
+from benchmarks.beam_steering import run as beam_steering
 from benchmarks.cell_field import run as cell_field
 from benchmarks.checkpoints import Checkpoints, fingerprint
+from benchmarks.circular_pump import run as circular_pump
 from benchmarks.cwt3d import run as cwt3d
 from benchmarks.fan_2002 import run as fan
 from benchmarks.gehrsitz_2000 import run as gehrsitz
+from benchmarks.group_index import run as group_index
 from benchmarks.liang_2011 import offset, tracking
 from benchmarks.liang_2011 import run as liang_2011
 from benchmarks.liang_2012 import beam, beam_figure, refinement, spectrum, thresholds
@@ -180,11 +184,27 @@ def records() -> list[Record]:
 
     return [
         Record(
+            "circular_pump/results.csv",
+            lambda: printed(circular_pump.main),
+            ("study", "diffusion_length_um", "pump", "box_um", "cells"),
+            dict.fromkeys(circular_pump.FIELDS[5:], (1e-7, 0)),
+        ),
+        Record(
             "gehrsitz_2000/results.csv",
             lambda: printed(gehrsitz.main),
             ("x", "nm"),
             {"caladan": (1e-8, 0)},
             {"caladan": lambda row: row["sample"]},
+        ),
+        Record(
+            "group_index/results.csv",
+            lambda: printed(group_index.main),
+            ("indices", "mode", "method", "step"),
+            {
+                "wavelength_nm": (1e-8, 0),
+                "phase_index": (1e-11, 0),
+                "group_index": (1e-9, 0),
+            },
         ),
         Record(
             "liang_2011/results.csv",
@@ -288,6 +308,12 @@ def records() -> list[Record]:
                 "surface_ratio": (2e-4, 0),
             },
             {"edge_ratio": lambda row: 1, "surface_ratio": lambda row: 1},
+        ),
+        Record(
+            "beam_steering/results.csv",
+            lambda: printed(beam_steering.main),
+            beam_steering.FIELDS[:6],
+            dict.fromkeys(beam_steering.FIELDS[6:], (2e-6, 0)),
         ),
         Record(
             "cwt3d/results.csv",
@@ -472,6 +498,14 @@ def main(arguments=None) -> int:
         "SHA-256 of each reference to a new JSON file before computing. The revision "
         "leaves out uncommitted edits, and is null without a checkout",
     )
+    parser.add_argument(
+        "--json",
+        type=Path,
+        metavar="FILE",
+        help="write the largest change per quantity and comparison errors "
+        "to a new JSON file. Reference, current and recorded values retain their "
+        "text. Changes and limits are numbers or the strings nan, inf and -inf",
+    )
     args = parser.parse_args(arguments)
     names = args.names
     available = records()
@@ -485,9 +519,9 @@ def main(arguments=None) -> int:
         parser.error(f"unknown benchmark {', '.join(sorted(unknown))}")
 
     if args.list:
-        if args.checkpoint_dir is not None or args.manifest is not None:
+        if args.checkpoint_dir or args.manifest or args.json:
             parser.error(
-                "--list cannot be combined with --checkpoint-dir or --manifest"
+                "--list cannot be combined with --checkpoint-dir, --manifest or --json"
             )
         groups = {}
         for record in chosen:
@@ -502,6 +536,10 @@ def main(arguments=None) -> int:
             for path in sorted(paths):
                 print(f"  {path}")
         return 0
+
+    # Why: The report is written after minutes of computing, too late for this mistake.
+    if args.json and (args.json.exists() or not args.json.parent.is_dir()):
+        parser.error(f"--json needs a new file in an existing directory: {args.json}")
 
     checkpoints = None
     if args.checkpoint_dir is not None:
@@ -543,7 +581,26 @@ def main(arguments=None) -> int:
         print(error)
     exceeded = sum(change.exceeds for change in changes)
     print(f"{exceeded} of {len(changes)} quantities exceed their limit")
-    return int(bool(exceeded or errors))
+    failed = bool(exceeded or errors)
+    if args.json:
+        rows = []
+        for change in changes:
+            row = asdict(change)
+            for key in ("change", "limit"):
+                if not math.isfinite(row[key]):
+                    row[key] = str(row[key])
+            rows.append(row | {"failed": change.exceeds})
+        try:
+            with args.json.open("x", encoding="utf-8") as output:
+                json.dump(
+                    {"changes": rows, "errors": errors, "failed": failed},
+                    output,
+                    allow_nan=False,
+                    indent=2,
+                )
+        except OSError as error:
+            parser.error(str(error))
+    return int(failed)
 
 
 if __name__ == "__main__":

@@ -1,7 +1,10 @@
 import io
+import json
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from dataclasses import replace
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 import numpy as np
@@ -85,6 +88,59 @@ class CompareTests(unittest.TestCase):
         with self.assertRaises(SystemExit), redirect_stderr(io.StringIO()):
             main(["unknown"])
 
+    def test_json_comparison(self):
+        for value, failed in (("1", False), ("2", True), ("nan", True), ("inf", True)):
+            row = {"case": "A", "value": value}
+            record = Record(
+                "x.csv", lambda row=row: [row], ("case",), {"value": (0.1, 0)}
+            )
+            with (
+                self.subTest(value=value),
+                TemporaryDirectory() as directory,
+                patch("benchmarks.__main__.records", return_value=[record]),
+                patch("benchmarks.__main__.table", return_value=[dict(row, value="1")]),
+            ):
+                path = Path(directory) / "report.json"
+                expected = self.run_main()
+                self.assertEqual(self.run_main("--json", str(path)), expected)
+                self.assertEqual(expected[0], int(failed))
+                report = json.loads(path.read_text(), parse_constant=self.fail)
+                self.assertIs(report["failed"], failed)
+                (change,) = report["changes"]
+                self.assertEqual(change["current"], value)
+                self.assertEqual(change["failed"], failed)
+                if value in ("nan", "inf"):
+                    self.assertEqual(change["change"], value)
+
+    def test_json_path_is_checked_before_computing(self):
+        def compute():
+            self.fail("computed before checking the path")
+
+        record = Record("x.csv", compute, ("case",), {})
+        with (
+            TemporaryDirectory() as directory,
+            patch("benchmarks.__main__.records", return_value=[record]),
+        ):
+            old = Path(directory) / "old.json"
+            old.write_text("kept")
+            for path in (old, Path(directory) / "missing" / "new.json"):
+                with self.subTest(path=path.name), self.assertRaises(SystemExit):
+                    self.run_main("--json", str(path))
+            self.assertEqual(old.read_text(), "kept")
+
+    def test_json_comparison_error(self):
+        record = Record("x.csv", list, ("case",), {})
+        with (
+            TemporaryDirectory() as directory,
+            patch("benchmarks.__main__.records", return_value=[record]),
+            patch("benchmarks.__main__.table", return_value=[{"case": "A"}]),
+        ):
+            path = Path(directory) / "report.json"
+            self.assertEqual(self.run_main("--json", str(path))[0], 1)
+            report = json.loads(path.read_text())
+            self.assertIn("x.csv: rows differ", report["errors"][0])
+            self.assertTrue(report["failed"])
+
     def test_list_uses_registry_without_computing(self):
         available = records()
 
@@ -120,6 +176,7 @@ class CompareTests(unittest.TestCase):
                 ("--list", "unknown"),
                 ("--list", "--checkpoint-dir", "unused"),
                 ("--list", "--manifest", "unused.json"),
+                ("--list", "--json", "unused.json"),
             ):
                 with self.subTest(args=args), self.assertRaises(SystemExit):
                     self.run_main(*args)

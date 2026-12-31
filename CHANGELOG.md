@@ -6,19 +6,27 @@
 
 - **Losses and frequencies change:** `solve_coupling` includes repeated scattering by default. Pass `repeated=False` for the results of 0.1.0. ([#177](https://github.com/oakb1ack/caladan/issues/177))
 - `solve_coupling` extrapolates from cutoffs of 10, 5 and 2 by default.
-- `solve_coupling` with default settings is about 1.7 times faster. Results change only by rounding.
+- Default `solve_coupling` runs [2.7 times faster](benchmarks/cost/README.md) on the Liang triangle than before #397.
 - `check_convergence` checks cutoffs of 5, 10 and 20 by default.
 - Solvers raise `ValueError` if the structure, reference and coupling belong to different devices. Pass the structure used for the reference.
 
 ### Added
 
+- `FiniteMode.edge_losses` gives the net power loss through each edge. ([#250](https://github.com/oakb1ack/caladan/issues/250))
+- `CarrierMap` splits `recombined` into `defect`, `radiative` and `auger`. ([#264](https://github.com/oakb1ack/caladan/issues/264))
+- `FarField.power_fraction` accepts a tilted collection axis on either surface. ([#258](https://github.com/oakb1ack/caladan/issues/258))
 - A [benchmark](benchmarks/finite_3d) compares small finite crystals with Meep in full 3D. The lasing mode agrees, but the gap to the next mode is too large. ([#194](https://github.com/oakb1ack/caladan/issues/194))
+- `FarField.encircled_angle` finds the cone enclosing a given fraction of reference power. ([#257](https://github.com/oakb1ack/caladan/issues/257))
 - `group_velocity` computes signed slopes in m/s along a path of wavevectors. ([#254](https://github.com/oakb1ack/caladan/issues/254))
 - `band_curvature` estimates the curvature tensor of an isolated band at Γ. ([#253](https://github.com/oakb1ack/caladan/issues/253))
+- `solve_stack` accepts an incidence `angle` and TE or TM `polarization`. ([#233](https://github.com/oakb1ack/caladan/issues/233))
+- `save_results` stores light–current curves and gain media. ([#231](https://github.com/oakb1ack/caladan/issues/231))
 - `solve_leaky_te` estimates substrate leakage of a lossless vertical guide. ([#75](https://github.com/oakb1ack/caladan/issues/75))
 - `solve_far_field` includes refraction when given `structure`, and computes the lower beam with `surface="lower"`. ([#195](https://github.com/oakb1ack/caladan/issues/195)) ([#203](https://github.com/oakb1ack/caladan/issues/203))
+- `FarField.sidelobe_suppression` compares peak intensities inside and outside a main-lobe mask in dB. ([#261](https://github.com/oakb1ack/caladan/issues/261))
 - `solve_cell_field` computes Ex, Ey and Hz inside one cell. ([#102](https://github.com/oakb1ack/caladan/issues/102))
 - `track_finite_modes` follows the modes of finite cavities through a design sweep. ([#202](https://github.com/oakb1ack/caladan/issues/202))
+- `FarField.angular_moments` reports the angular centroid, covariance, principal widths and orientation. ([#260](https://github.com/oakb1ack/caladan/issues/260))
 - `FarField.stokes` maps the polarization and collects light over a cone. ([#198](https://github.com/oakb1ack/caladan/issues/198))
 - `write_gds` exports the holes of a finite cavity. ([#200](https://github.com/oakb1ack/caladan/issues/200))
 - `Circle.outline` and `Ellipse.outline` take the number of points. ([#200](https://github.com/oakb1ack/caladan/issues/200))
