@@ -1,0 +1,50 @@
+{
+  "physics": {
+    "color": "2459A9",
+    "description": "Optical, carrier and device physics"
+  },
+  "validation": {
+    "color": "00796B",
+    "description": "Independent references and numerical verification"
+  },
+  "benchmarks": {
+    "color": "006B75",
+    "description": "Reproducible comparisons and recorded data"
+  },
+  "linting": {
+    "color": "BFDADC",
+    "description": "Automated checks and diagnostics"
+  },
+  "testing": {
+    "color": "6F42C1",
+    "description": "Test coverage and test tooling"
+  },
+  "ci": {
+    "color": "5319E7",
+    "description": "Continuous integration and packaging"
+  },
+  "examples": {
+    "color": "C2E0C6",
+    "description": "Runnable workflows for users"
+  },
+  "reproducibility": {
+    "color": "0052CC",
+    "description": "Preserving inputs, results and provenance"
+  },
+  "tooling": {
+    "color": "D4C5F9",
+    "description": "Developer tools and repository maintenance"
+  },
+  "design workflow": {
+    "color": "097D76",
+    "description": "From device inputs and simulation to fabrication and measurement"
+  },
+  "inverse design": {
+    "color": "8B5CF6",
+    "description": "Gradients, optimization and design under uncertainty"
+  },
+  "interoperability": {
+    "color": "385CAB",
+    "description": "Comparisons and data exchange with independent solvers"
+  }
+}

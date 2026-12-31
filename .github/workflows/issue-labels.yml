@@ -1,0 +1,48 @@
+name: Issue labels
+
+on:
+  pull_request:
+    paths:
+      - .github/labels.json
+      - .github/workflows/issue-labels.yml
+      - tools/labels.py
+      - tools/test_labels.py
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply changes from the default branch
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: read
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python -m unittest tools.test_labels
+      - run: python tools/labels.py
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  sync:
+    needs: preview
+    if: github.event_name == 'workflow_dispatch' && inputs.apply && github.ref == format('refs/heads/{0}', github.event.repository.default_branch)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python tools/labels.py --apply
+        env:
+          GH_TOKEN: ${{ github.token }}
