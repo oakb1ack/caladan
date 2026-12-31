@@ -8,6 +8,7 @@ import numpy as np
 from scipy.constants import c
 from scipy.integrate import trapezoid
 from scipy.interpolate import RectBivariateSpline
+from scipy.optimize import brentq
 from scipy.special import roots_legendre
 
 from .coupling import _scattering, _transparent
@@ -261,6 +262,28 @@ class FarField:
         """Solid angle per d(theta_x) d(theta_y)."""
         tx, ty = np.tan(self.theta_x), np.tan(self.theta_y)[:, None]
         return (1 + tx**2) * (1 + ty**2) / (1 + tx**2 + ty**2) ** 1.5
+
+    def encircled_angle(self, fraction: float, reference: float) -> float:
+        """Half-angle in radians enclosing a fraction of the reference cone's power.
+
+        Both cones center on the outward surface normal. reference is a positive
+        half-angle in radians. Fractions 0 and 1 return 0 and reference. The
+        absolute power scale need not be known. Raise ValueError for a fraction
+        outside [0, 1], an unresolved or incomplete cone, or zero reference power.
+        """
+        if not 0 <= fraction <= 1:
+            raise ValueError("fraction must lie between 0 and 1")
+        self._check_steps()
+        density = self.intensity
+        total = self._cone(density, reference)
+        _positive(total, "reference power")
+        if fraction == 0 or fraction == 1:
+            return fraction * reference
+
+        def residual(angle):
+            return self._cone(density, angle) / total - fraction if angle else -fraction
+
+        return brentq(residual, 0, reference, xtol=reference * 1e-12)
 
     def divergence(self, level: float = 0.5) -> tuple[float, float]:
         """Full widths in radians of the cuts theta_y = 0 and theta_x = 0.
