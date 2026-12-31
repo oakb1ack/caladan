@@ -10,7 +10,9 @@ import warnings
 from pathlib import Path
 
 import numpy as np
-from scipy.linalg import eig, solve
+from scipy import sparse
+from scipy.linalg import eig, solve, sqrtm
+from scipy.sparse.linalg import LinearOperator, eigs, splu
 
 import caladan as cal
 from benchmarks.finite_3d.simulate import (
@@ -96,6 +98,79 @@ def spectrum(coupling, periods, spreading, sections=None):
     return values, vectors.T.reshape(-1, 4, n, n)
 
 
+def outgoing(coupling, periods, value, count, sections=None):
+    """Return the modes near a value as spectrum does, with light that leaves sideways.
+
+    Beside the crystal the holes are gone, so a wave along x only spreads along y:
+    (δ + i∂x) R = -∂y² R / 2β. The solution that leaves sets the slope at the side,
+    ∂y R = i K R with K² = 2β (δ + i∂x). It is taken at δ − iα = value / length, so a
+    result holds if it is close to value.
+    """
+    n = sections or periods
+    length = periods * PERIOD
+    step = length / n
+    upstream = _upstream(n, n, _edges(0.0)).tocsr()
+    identity = np.eye(n)
+    ghosts = []
+    for before in (np.eye(n, k=-1), np.eye(n, k=1)):
+        along = -2j / step * solve(identity + before, identity - before)
+        square = 2 * coupling.beta * (value / length * identity - along)
+        # Why: This root decays below the Bragg frequency and leaves above it.
+        root = np.exp(0.25j * math.pi) * sqrtm(-1j * square)
+        half = 0.5j * step * root
+        ghosts.append(solve(identity - half, identity + half))
+    ends = np.zeros((n, n))
+    ends[0, 0] = ends[-1, -1] = 1
+    second = 2 * identity - np.eye(n, k=1) - np.eye(n, k=-1)
+    blocks = [
+        sparse.kron(second, identity) - sparse.kron(ends, ghost) for ghost in ghosts
+    ]
+    blocks += [
+        sparse.kron(identity, second) - sparse.kron(ghost, ends) for ghost in ghosts
+    ]
+    spread = sparse.block_diag(blocks) * (length / step**2 / (2 * coupling.beta))
+    every = sparse.eye(4 * n * n)
+    average = ((every + upstream) / 2).tocsc()
+    slopes = sparse.diags(_slopes(_lengths(length), n, n))
+    matrix = sparse.kron(length * coupling.total, sparse.eye(n * n)) + spread
+    operator = (matrix @ average - 1j * slopes @ (every - upstream)).tocsc()
+    # Why: The shift must not hit an eigenvalue.
+    shift = value + 1e-3
+    factors = splu(operator - shift * average)
+    inverse = LinearOperator(
+        operator.shape, lambda v: factors.solve(average @ v), dtype=complex
+    )
+    start = np.random.default_rng(0).normal(size=len(slopes.diagonal()))
+    roots, vectors = eigs(inverse, k=count, ncv=60 + 2 * count, tol=1e-9, v0=start)
+    return shift + 1 / roots, (average @ vectors).T.reshape(-1, 4, n, n)
+
+
+def settle(coupling, periods, value, choose, sections=None):
+    """Return the mode that choose picks once its own value sets the sides."""
+    for count in (10, 4, 4, 4, 4, 4):
+        old = value
+        modes = outgoing(coupling, periods, value, count, sections)
+        value, result = choose(*modes)
+        if abs(value - old) < 1e-4:
+            return value, result
+    return math.nan, result
+
+
+def follow(coupling, periods, mode):
+    """Return the overlap and value of the outgoing mode most like that of Meep."""
+
+    def choose(*modes):
+        overlap, value = partner(mode["shape"], mode["mode"], modes, share=1)
+        return value, overlap
+
+    value, overlap = settle(coupling, periods, mode["value"], choose)
+    if not np.isfinite(value):
+        raise RuntimeError(
+            f"open sides did not converge for {mode['mode']} at {periods} periods"
+        )
+    return overlap, value
+
+
 def project(fields, signs):
     """Return the part of the envelopes in one symmetry class of CLASSES."""
     x, y, swap = signs
@@ -108,12 +183,12 @@ def project(fields, signs):
     return fields / (8 if swap else 4)
 
 
-def partner(shape, label, modes):
+def partner(shape, label, modes, share=0.2):
     """Return the overlap and value of the mode most like the envelope of Meep."""
     values, fields = modes
     best = 0.0, math.nan
     # Why: Modes with several times the loss of the lasing mode do not matter here.
-    for i in np.argsort(-values.imag)[: len(values) // 5]:
+    for i in np.argsort(-values.imag)[: math.ceil(share * len(values))]:
         part = project(fields[i], SIGNS[label])
         # Why: Degenerate modes of two classes come in any mixture.
         if np.linalg.norm(part) > 0.3 * np.linalg.norm(fields[i]):
@@ -237,6 +312,8 @@ def compare(folder, periods, resolution):
             for name, model in models.items():
                 overlap, value = partner(mode["shape"], mode["mode"], model)
                 row |= numbers(name, value) | {f"{name}_overlap": f"{overlap:.3f}"}
+            overlap, value = follow(coupling, periods, mode)
+            row |= numbers("outgoing", value) | {"outgoing_overlap": f"{overlap:.3f}"}
             yield row
 
 
@@ -244,7 +321,7 @@ def numbers(name, value):
     return {f"{name}_dl": f"{value.real:.3f}", f"{name}_al": f"{-value.imag:.4f}"}
 
 
-def lowest(modes, limit=0.3):
+def lowest(modes, count=2, limit=0.3):
     """Return the lowest-loss modes that the sections resolve, one of each value."""
     values, fields = modes
     kept = []
@@ -253,9 +330,26 @@ def lowest(modes, limit=0.3):
         rough = max(steps) / 2 / np.sum(abs(fields[i]) ** 2)
         if rough < limit and all(abs(values[i] - v) > 1e-3 for v in kept):
             kept.append(values[i])
-        if len(kept) == 2:
+        if len(kept) == count:
             return kept
-    raise ValueError("fewer than two resolved modes")
+    raise ValueError(f"fewer than {count} resolved modes")
+
+
+def lowest_outgoing(coupling, periods, sections=None):
+    """Return the two lowest-loss resolved modes when light leaves sideways."""
+    starts = lowest(spectrum(coupling, periods, True, sections), count=30)
+    found = []
+    # Why: The sides change a loss by up to a third, so more than two are candidates.
+    for start in starts:
+
+        def nearest(values, fields, start=start):
+            i = np.argmin(abs(values - start))
+            return values[i], fields[i]
+
+        value, fields = settle(coupling, periods, start, nearest, sections)
+        found.append((value, fields))
+    found = [(v, f) for v, f in found if not math.isnan(v.real)]
+    return lowest((np.array([v for v, _ in found]), [f for _, f in found]))
 
 
 def summarize(folder, rows):
@@ -279,6 +373,8 @@ def summarize(folder, rows):
         yield row(periods, setting, "caladan", [-m.value.imag for m in found])
         pair = lowest(spectrum(terms, periods, spreading=True))
         yield row(periods, setting, "spreading", [-value.imag for value in pair])
+        pair = lowest_outgoing(terms, periods)
+        yield row(periods, setting, "outgoing", [-value.imag for value in pair])
 
     for periods, resolution in RUNS:
         losses = sorted(
