@@ -38,6 +38,8 @@
 - `solve_coupling` warns when large holes make repeated scattering diverge.
 - `solve_coupling` warns when a guided TM mode is close enough to a band edge to change its loss. ([#364](https://github.com/oakb1ack/caladan/issues/364))
 
+- `save_results` stores light–current curves and gain media. ([#231](https://github.com/oakb1ack/caladan/issues/231))
+
 ### Fixed
 
 - `solve_lasing` no longer fails for a mode that is resolved only on the finer grid.
