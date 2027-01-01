@@ -374,7 +374,7 @@ class _Problem:
 def _scatter_once(problem: _Problem, cutoff: int, extrapolate: bool) -> Coupling:
     """Couple the guided waves through light that scatters once on the way."""
     beta, coefficients = problem.beta, problem.coefficients
-    exterior = problem.exterior
+    outer = problem.exterior._averages()
     direct = np.zeros((4, 4), complex)
     for row, (m, n) in enumerate(BASIC):
         opposite = coefficients(2 * m, 2 * n)
@@ -398,7 +398,7 @@ def _scatter_once(problem: _Problem, cutoff: int, extrapolate: bool) -> Coupling
         upward,
         downward,
         lower_waves,
-        cladding=max(m.epsilon.real for m in (exterior.lower, exterior.upper)) ** 0.5,
+        cladding=math.sqrt(max(outer[0].real, outer[-1].real)),
     )
 
 

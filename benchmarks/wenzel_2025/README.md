@@ -23,10 +23,10 @@ python -m benchmarks.wenzel_2025.surface_recombination
 
 Thresholds and linewidths are for a side of 500 µm. The largest difference in a matrix entry is 1.8% and 0.5% of the largest entry. From 150 to 800 µm, threshold gain agrees within 2.1% and linewidth within 3.9%.
 
-- The printed Rx and Ry blocks differ by up to 7 /cm for air, although symmetry requires them to be equal. This explains up to half of the largest difference. The rest is unexplained.
+- The printed Rx and Ry blocks differ by up to 7 /cm for air, although symmetry makes them equal. This explains up to half of the largest difference. The rest is unexplained.
 - The paper scatters light once, so the comparison uses `repeated=False`. The default raises the diagonal for air from 761 to 959 /cm.
 - The paper's 20 × 20 grid is too coarse for the next InGaP mode and gives Caladan 1.56 /cm. The default grid gives 1.09 /cm for the printed matrix, or 1.56 /cm with its x/y blocks averaged.
 - The paper's free-carrier losses are about 10% lower, because they lack the factor n_a/n_eff of its Eq. 70.
-- The paper leaves out spatial hole burning, so [hole_burning.csv](hole_burning.csv) has no published reference. With a side of 800 µm, a second mode lases at 2.66 A (28 sections) or 2.57 A (42). [Absorbing sides](surface_recombination.csv) lower this by 0.07%, but sections miss over 90% of that loss ([#448](https://github.com/oakb1ack/caladan/issues/448)).
+- The paper omits spatial hole burning, so [hole_burning.csv](hole_burning.csv) has no published reference. At 800 µm, a second mode lases at 2.66 A (28 sections) or 2.57 A (42). [Absorbing sides](surface_recombination.csv) lower this by 0.07%, but sections miss over 90% of that loss ([#448](https://github.com/oakb1ack/caladan/issues/448)).
 
 [results.csv](results.csv), [thresholds.csv](thresholds.csv) and [linewidth.csv](linewidth.csv) hold every compared quantity.
