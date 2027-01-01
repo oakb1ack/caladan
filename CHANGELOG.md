@@ -47,6 +47,7 @@
 
 ### Fixed
 
+- `solve_operating_point` and `solve_mode_limit` no longer underestimate the carriers lost at the sides. ([#448](https://github.com/oakb1ack/caladan/issues/448))
 - `solve_lasing` refines its default grid when a low-loss mode is too rough for it, and warns if `sections` is given.
 - `solve_lasing` no longer fails for a mode that is resolved only on the finer grid.
 
