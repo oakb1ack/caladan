@@ -42,7 +42,7 @@ jobs:
           assert yaml.safe_load(Path("CITATION.cff").read_text())["version"] == version
           assert f"## {version} - " in Path("CHANGELOG.md").read_text().split("## Unreleased\n", 1)[1]
           PY
-      - run: python -m mypy --ignore-missing-imports src/caladan
+      - run: python -m mypy --ignore-missing-imports --check-untyped-defs src/caladan
       - run: python -m mypy --ignore-missing-imports --check-untyped-defs examples/double_lattice.py examples/traced_hole.py
       - run: python -m unittest discover -s tests -p test_examples.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

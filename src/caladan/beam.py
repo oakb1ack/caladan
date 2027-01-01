@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from functools import cache
 
 import numpy as np
+from numpy.typing import ArrayLike
 from scipy.constants import c
 from scipy.integrate import trapezoid
 from scipy.interpolate import RectBivariateSpline
@@ -526,8 +527,8 @@ def _refract(emit, spectrum, qx, qy, k, outer, medium):
 
 def solve_far_field(
     mode: FiniteMode,
-    theta_x=None,
-    theta_y=None,
+    theta_x: ArrayLike | None = None,
+    theta_y: ArrayLike | None = None,
     *,
     surface: str = "upper",
     structure: Structure | None = None,
@@ -577,9 +578,9 @@ def solve_far_field(
     x, y = (math.tau / (k * medium * side) for side in sides)
     resolution = x, y
     automatic = _grid(near, resolution)
-    theta_x = automatic[0] if theta_x is None else _angles(theta_x, "theta_x")
-    theta_y = automatic[1] if theta_y is None else _angles(theta_y, "theta_y")
-    tx, ty = np.tan(theta_x), np.tan(theta_y)
+    along_x = automatic[0] if theta_x is None else _angles(theta_x, "theta_x")
+    along_y = automatic[1] if theta_y is None else _angles(theta_y, "theta_y")
+    tx, ty = np.tan(along_x), np.tan(along_y)
     rise = 1 if upper else -1
     fields = np.empty((3, len(ty), len(tx)), complex)
     for i, slope in enumerate(ty):
@@ -629,8 +630,8 @@ def solve_far_field(
         covariance.append(float(slope) / math.tau)
     ex, ey, ez = fields / peak
     return FarField(
-        theta_x,
-        theta_y,
+        along_x,
+        along_y,
         ex,
         ey,
         ez,

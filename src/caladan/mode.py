@@ -256,13 +256,15 @@ def _solve_bragg(structure, mode, stacklevel):
     field, overlaps = _normalize(fixed[order])
     averages = structure._averages()
     permittivity = sum(f * v for f, v in zip(overlaps, averages, strict=True))
+    active, patterned = shares(overlaps)
     return BraggReference(
         c * k,
         field.beta / k,
         field.beta - target,
         field,
         overlaps,
-        *shares(overlaps),
+        active,
+        patterned,
         guided,
         order,
         k**2 / field.beta * permittivity.imag,

@@ -2,8 +2,10 @@
 
 import math
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
+from numpy.typing import ArrayLike
 from scipy.optimize import root
 
 from .geometry import Structure, _positive
@@ -28,7 +30,7 @@ class LeakyMode:
         """Power lost to the exterior per unit propagation length (1/m)."""
         return 2 * self.beta.imag
 
-    def field(self, z):
+    def field(self, z: ArrayLike) -> Any:
         """Complex TE electric field at heights z in metres from the stack bottom."""
         z = np.asarray(z, dtype=float)
         if not np.isfinite(z).all():

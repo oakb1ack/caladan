@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
+from numpy.typing import ArrayLike
 from scipy.linalg import eig, solve
 from scipy.ndimage import map_coordinates
 
@@ -181,8 +182,8 @@ def solve_lasing(
     count: int = 2,
     sections: int | tuple[int, int] = 28,
     reflectivity: complex | tuple[complex, ...] = 0,
-    detuning=0.0,
-    loss=0.0,
+    detuning: ArrayLike = 0.0,
+    loss: ArrayLike = 0.0,
 ) -> LasingModes:
     """Find the count resolved modes with the lowest loss on a finite cavity.
 

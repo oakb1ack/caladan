@@ -2,6 +2,7 @@
 
 import json
 import math
+import os
 import tokenize
 import zipfile
 import zlib
@@ -105,7 +106,7 @@ class SavedResults:
 
 
 def save_results(
-    path,
+    path: str | os.PathLike[str],
     results: Mapping[str, Any],
     *,
     structure: Structure,
@@ -160,7 +161,7 @@ def save_results(
         temporary.unlink(missing_ok=True)
 
 
-def load_results(path) -> SavedResults:
+def load_results(path: str | os.PathLike[str]) -> SavedResults:
     """Read a file written by save_results.
 
     Every array and number is the one that was saved, to the last bit. Modes that
