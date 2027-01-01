@@ -106,7 +106,7 @@ def check_convergence(
     *,
     order: int = 16,
     cutoff: int | None = None,
-    sections: int = 28,
+    sections: int | None = None,
     mode: int | None = None,
     reflectivity: complex | tuple[complex, ...] = 0,
 ) -> Convergence:
@@ -114,15 +114,17 @@ def check_convergence(
 
     The arguments are those of solve_coupling and solve_lasing, with the values in
     use. order and cutoff are halved and doubled, and sections changes by a factor of
-    √2 each way. sections is the number per side, also for a rectangle. Without
-    cutoff, the extrapolation of solve_coupling is checked instead of a plain result.
-    A plain result converges slowly, and its estimate can be too low for a weak loss.
+    √2 each way. sections is the number per side, also for a rectangle. Without it,
+    the grid that solve_lasing chooses is in use. Without cutoff, the extrapolation
+    of solve_coupling is checked instead of a plain result. A plain result converges
+    slowly, and its estimate can be too low for a weak loss.
     Raise RuntimeError if a mode cannot be followed.
 
     The study covers numerical errors. It says nothing about the model itself.
     """
     order = _integer(order, "quadrature order", 2)
-    sections = _integer(sections, "sections", 20)
+    if sections is not None:
+        sections = _integer(sections, "sections", 20)
     extrapolate = cutoff is None
     middle = 10 if cutoff is None else _integer(cutoff, "cutoff", 2)
     reference = solve_bragg(structure, mode=mode)
@@ -137,6 +139,7 @@ def check_convergence(
     modes = solve_lasing(
         used, length, sections=sections, reflectivity=reflectivity
     ).modes[:2]
+    sections = modes[0].fields.shape[-1]
 
     def results(coupling, count):
         first, second = (

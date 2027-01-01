@@ -26,7 +26,8 @@ class FiniteMode:
     and y. L in the value is scale, which is their geometric mean. coupling is the
     one solved, so later steps cannot mix two devices. Components are Rx, Sx, Ry,
     Sy. Each array uses [y, x] indexing. shift is the map of detuning − i·loss/2 in
-    inverse metres that was added to the uniform cavity.
+    inverse metres that was added to the uniform cavity. spreading is the argument of
+    solve_finite.
     """
 
     value: complex
@@ -36,6 +37,7 @@ class FiniteMode:
     length: float | tuple[float, float]
     coupling: Coupling
     shift: complex | np.ndarray = 0.0
+    spreading: bool = False
 
     @property
     def sides(self) -> tuple[float, float]:
@@ -209,15 +211,19 @@ class FiniteMode:
 
     @property
     def dropped_detuning(self) -> float:
-        """Size of the detuning q²/2β that the four-wave equations leave out (m⁻¹).
+        """Size of the detuning q²/2β that only spreading=True includes (m⁻¹).
 
         q² is the mean squared in-plane wavevector of the envelope and β = 2π/a.
-        The equations hold only first derivatives, so they need this to be small
-        against the loss that separates one mode from the next.
+        Without spreading the equations hold only first derivatives, so they need
+        this to be small against the loss that separates one mode from the next.
         """
+        return self._dropped(*self._steps())
+
+    def _dropped(self, y: float, x: float) -> float:
+        """Return dropped_detuning for given steps between cells."""
         if self.coupling.beta is None:
             raise ValueError("mode.coupling lacks beta; use solve_coupling")
-        (dx, dy), (y, x) = self._cell, self._steps()
+        dx, dy = self._cell
         return float((x / dx**2 + y / dy**2) / (2 * self.coupling.beta))
 
     @property
@@ -237,9 +243,14 @@ class FiniteMode:
         The band-edge modes A and B of the Liang 2012 devices stay under 7% from
         70 µm to 2 mm. The quarter is a judgment, because other modes fill the
         range up to the cell-to-cell ones without a gap.
+
+        With spreading, the equations include that detuning, so only roughness counts.
         """
-        limit = 0.25 * self._allowance
-        return bool(self.roughness < 0.3 and self.dropped_detuning < limit)
+        return self.roughness < 0.3 and (self.spreading or self._is_slow())
+
+    def _is_slow(self, limit: float = 0.25) -> bool:
+        """Whether the envelope equations describe the mode without spreading."""
+        return bool(self.dropped_detuning < limit * self._allowance)
 
 
 def _search(operator, count, tol, start):
@@ -386,6 +397,22 @@ def _slopes(sides, nx: int, ny: int) -> np.ndarray:
     return np.repeat([nx * scale / x, ny * scale / y], 2 * nx * ny)
 
 
+def _second(count: int, side: float):
+    """Return −∂² between two sides where the field is zero, in m⁻²."""
+    ends = np.full(count, 2.0)
+    # Why: The field is zero at the side, half a cell beyond the outer cell center.
+    ends[[0, -1]] = 3
+    others = -np.ones(count - 1)
+    return sparse.diags([ends, others, others], [0, 1, -1]) * (count / side) ** 2
+
+
+def _spreading(sides, nx: int, ny: int):
+    """Return −∂² of each wave across its direction, in m⁻²."""
+    along_x = sparse.kron(_second(ny, sides[1]), sparse.eye(nx))
+    along_y = sparse.kron(sparse.eye(ny), _second(nx, sides[0]))
+    return sparse.block_diag([along_x, along_x, along_y, along_y], format="csr")
+
+
 def _edges(reflectivity) -> np.ndarray:
     """Return the amplitude reflectivity of the left, right, lower and upper edge."""
     edges = np.array(reflectivity, dtype=complex)
@@ -465,6 +492,7 @@ def solve_finite(
     reflectivity: complex | tuple[complex, ...] = 0,
     detuning: ArrayLike = 0.0,
     loss: ArrayLike = 0.0,
+    spreading: bool = False,
 ) -> tuple[FiniteMode, ...]:
     """Find count modes nearest dimensionless target on a cavity of side length (m).
 
@@ -488,6 +516,12 @@ def solve_finite(
     loss, both in inverse metres. Negative loss is gain. Each is a number or a map
     [y, x] that covers the cavity with equal cells. The map can be finer than the
     sections, for example to draw a round electrode, because it is averaged over them.
+
+    spreading=True adds what the four-wave equations of Liang's papers leave out: a
+    wave also spreads across its direction, which shifts it by q²/2β for a transverse
+    wavevector q, as in solve_periodic. The envelopes end at zero on the sides that
+    they run along, so no light leaves there. Modes that vary fast can then have the
+    lowest loss of a real device, and need more sections.
 
     Repeated calls return the same fields. The phase of a mode makes its overlap
     with a fixed smooth reference real and positive, so it varies smoothly with
@@ -516,6 +550,10 @@ def solve_finite(
     shift = _shift(detuning, loss, nx, ny)
     coupling = sparse.kron(_scale(sides) * matrix, sparse.eye(cells), format="csr")
     coupling += sparse.diags(_scale(sides) * np.tile(shift.ravel(), 4))
+    if spreading:
+        if coefficients.beta is None:
+            raise ValueError("spreading needs beta; use solve_coupling")
+        coupling += _spreading(sides, nx, ny) * _scale(sides) / (2 * coefficients.beta)
     operator = coupling @ average - 1j * slopes @ (identity - upstream)
 
     # Why: On an eigenvalue, one root of the inverse dwarfs the others and hides them.
@@ -535,6 +573,8 @@ def solve_finite(
         faces = _faces(v.reshape(4, ny, nx), edges)
         fields = inside.reshape(4, ny, nx)
         modes.append(
-            FiniteMode(value, faces, fields, residual, size, coefficients, shift)
+            FiniteMode(
+                value, faces, fields, residual, size, coefficients, shift, spreading
+            )
         )
     return tuple(modes)

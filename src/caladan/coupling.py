@@ -41,7 +41,8 @@ class Coupling:
     upward and downward are Hermitian matrices for the emitted power: waves v lose
     v†·upward·v / v†v through the top, in inverse metres. Light that radiation
     takes from the waves but the layers absorb is in neither. Without these
-    matrices, half of the radiation leaves on each side.
+    matrices, half of the radiation leaves on each side. cladding is the larger
+    refractive index of the two outer media.
     """
 
     direct: np.ndarray
@@ -56,6 +57,7 @@ class Coupling:
     downward: np.ndarray | None = None
     lower_waves: np.ndarray | None = None
     repeated: np.ndarray | None = None
+    cladding: float | None = None
 
     @property
     def higher(self) -> np.ndarray:
@@ -372,6 +374,7 @@ class _Problem:
 def _scatter_once(problem: _Problem, cutoff: int, extrapolate: bool) -> Coupling:
     """Couple the guided waves through light that scatters once on the way."""
     beta, coefficients = problem.beta, problem.coefficients
+    exterior = problem.exterior
     direct = np.zeros((4, 4), complex)
     for row, (m, n) in enumerate(BASIC):
         opposite = coefficients(2 * m, 2 * n)
@@ -395,6 +398,7 @@ def _scatter_once(problem: _Problem, cutoff: int, extrapolate: bool) -> Coupling
         upward,
         downward,
         lower_waves,
+        cladding=max(m.epsilon.real for m in (exterior.lower, exterior.upper)) ** 0.5,
     )
 
 
