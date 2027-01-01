@@ -90,19 +90,58 @@ class HoleBurningTests(unittest.TestCase):
         lost = carriers.recombined + carriers.stimulated + carriers.escaped
         self.assertAlmostEqual(lost / carriers.injected, 1, delta=1e-8)
         self.assertAlmostEqual(e * carriers.injected / point.current, 1, delta=1e-9)
-        # Why: Carriers cross half a cell and then the surface, one after the other.
-        dx, dy = sides / sections
-        density = carriers.density
-        lines = (density[:, 0], density[:, -1], density[0], density[-1])
-        across, along = (dx, dx, dy, dy), (dy, dy, dx, dx)
-        spreads = np.repeat(diffusion, 2)
-        with np.errstate(divide="ignore"):
-            delay = 1 / np.array(velocities) + np.array(across) / 2 / spreads
-        expected = sum(
-            line.sum() * width * 5e-9 / time
-            for line, width, time in zip(lines, along, delay, strict=True)
+
+    def test_sides_are_resolved(self):
+        # Why: The sections are 5 µm wide and the carriers spread over about 1 µm.
+        length, sections = 100e-6, 20
+        velocities = (np.inf, 1e3, 0, 300.0)
+        pump = np.full((1, 1), 6e7)
+        point = cal.solve_operating_point(
+            *self.arguments(length, pump, 1e-3),
+            edge_velocity=velocities,
+            sections=sections,
         )
-        self.assertAlmostEqual(carriers.escaped / expected, 1, delta=1e-9)
+        mode, carriers = point.mode, point.carriers
+        self.assertGreater(carriers.stimulated, 0.25 * carriers.injected)
+        photons = point.output / (hbar * self.reference.omega * mode.surface_loss)
+        power = np.sum(abs(mode.fields) ** 2, axis=0)
+        light = photons * power / power.mean() / length**2
+        confinement = cal.solve_threshold_gain(
+            self.guide,
+            self.reference,
+            cal.solve_lasing(self.coupling, LENGTH, sections=20).modes[0],
+        ).confinement
+        flux = confinement / 5e-9 * light
+        coarse, fine = (
+            cal.solve_carriers(
+                WENZEL_2025,
+                np.full((sections * parts,) * 2, 6e7),
+                length,
+                5e-9,
+                1e-3,
+                flux=flux.repeat(parts, 0).repeat(parts, 1),
+                edge_velocity=velocities,
+            )
+            for parts in (8, 16)
+        )
+        # Why: Equal cells have an error of second order, so extrapolate it away.
+        escaped = fine.escaped + (fine.escaped - coarse.escaped) / 3
+        self.assertGreater(escaped / fine.escaped, 1.02)
+        self.assertAlmostEqual(carriers.escaped / escaped, 1, delta=5e-3)
+        self.assertAlmostEqual(carriers.stimulated / fine.stimulated, 1, delta=1e-3)
+        average = fine.density.reshape(sections, 16, sections, 16).mean((1, 3))
+        np.testing.assert_allclose(carriers.density, average, rtol=0.01)
+
+    def test_sections_do_not_change_the_escaped_share(self):
+        shares = []
+        for sections in (20, 30):
+            point = cal.solve_operating_point(
+                *self.arguments(LENGTH, UNIFORM, 1e-3),
+                edge_velocity=np.inf,
+                sections=sections,
+            )
+            shares.append(point.carriers.escaped / point.carriers.injected)
+        self.assertAlmostEqual(shares[1] / shares[0], 1, delta=5e-3)
 
     def test_exchanged_axes(self):
         # Why: The triangle is symmetric about its diagonal, so only the cavity changes.
@@ -193,6 +232,17 @@ class HoleBurningTests(unittest.TestCase):
             )
         with self.assertRaisesRegex(ValueError, "current_density"):
             cal.solve_operating_point(*self.arguments(LENGTH, 1e7, 1e-3))
+        for diffusion, velocity, name in (
+            (0, np.inf, "diffusion"),
+            (-1e-3, np.inf, "diffusion"),
+            ((1e-3,) * 3, 0, "diffusion"),
+            (1e-3, (np.inf,) * 3, "edge_velocity"),
+            (1e-3, -1, "edge_velocity"),
+        ):
+            with self.assertRaisesRegex(ValueError, name):
+                cal.solve_operating_point(
+                    *self.arguments(LENGTH, UNIFORM, diffusion), edge_velocity=velocity
+                )
 
 
 if __name__ == "__main__":

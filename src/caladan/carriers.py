@@ -179,34 +179,34 @@ def solve_carriers(
     """
     sides = _lengths(length)
     _positive(thickness, "thickness")
-    spreads = np.array(diffusion, dtype=float)
-    if spreads.shape not in ((), (2,)):
-        raise ValueError("diffusion must be one number or a pair (x, y)")
-    if not np.all(np.isfinite(spreads) & (spreads > 0)):
-        raise ValueError("diffusion must be finite and positive")
-    spread_x, spread_y = np.broadcast_to(spreads, 2)
     current = np.array(current_density, dtype=float)
     if current.ndim != 2 or not current.size:
         raise ValueError("current_density must be a map [y, x]")
+    widths = tuple(
+        np.full(cells, side / cells)
+        for side, cells in zip(sides, current.shape[::-1], strict=True)
+    )
+    return _solve_cells(
+        medium, current, widths, thickness, diffusion, flux, edge_velocity
+    )
+
+
+def _solve_cells(
+    medium, current, widths, thickness, diffusion, flux, edge_velocity
+) -> CarrierMap:
+    """Solve the carriers on cells with the given widths (x, y) in metres."""
+    (spread_x, spread_y), (across_x, across_y) = _transport(diffusion, edge_velocity)
     flux = np.broadcast_to(np.asarray(flux, dtype=float), current.shape)
     for name, value in (("current_density", current), ("flux", flux)):
         if not np.all(np.isfinite(value) & (value >= 0)):
             raise ValueError(f"{name} must be finite and nonnegative")
-    velocity = np.array(edge_velocity, dtype=float)
-    if velocity.shape not in ((), (4,)):
-        raise ValueError("edge_velocity must be one number or four")
-    # Why: A comparison with NaN is false, so this rejects it too.
-    if not np.all(velocity >= 0):
-        raise ValueError("edge_velocity must be nonnegative")
-    across_x, across_y = np.broadcast_to(velocity, 4).reshape(2, 2)
 
     # Why: In units of the transparency density, every term is a rate per volume.
     unit = medium.transparency_density
     pumped = current.ravel() / (e * thickness * unit)
     flux = flux.ravel() / unit
-    rows, columns = current.shape
-    along_x, escape_x = _diffusion(columns, sides[0] / columns, spread_x, across_x)
-    along_y, escape_y = _diffusion(rows, sides[1] / rows, spread_y, across_y)
+    along_x, escape_x = _diffusion(widths[0], spread_x, across_x)
+    along_y, escape_y = _diffusion(widths[1], spread_y, across_y)
     escape = np.add.outer(escape_y, escape_x).ravel()
     spread = sparse.kronsum(along_x, along_y, format="csc") + sparse.diags(escape)
 
@@ -239,34 +239,74 @@ def solve_carriers(
     rates = np.array([abs(spread) @ n, abs(pumped), abs(flux * medium.gain(n * unit))])
     if np.linalg.norm(error) > 1e-9 * np.linalg.norm(rates):
         raise RuntimeError("the carrier density did not converge")
-    volume = math.prod(sides) * thickness * unit / n.size
+    # Why: This is the number of carriers per cell at the transparency density.
+    volume = np.outer(widths[1], widths[0]).ravel() * thickness * unit
     terms = medium.recombination_terms(n * unit)
     return CarrierMap(
         n.reshape(current.shape) * unit,
-        float(volume * pumped.sum()),
-        float(volume * medium.recombination(n * unit).sum() / unit),
-        float(volume * np.sum(flux * medium.gain(n * unit))),
-        float(volume * np.sum(escape * n)),
-        *(float(volume * term.sum() / unit) for term in terms),
+        float(volume @ pumped),
+        float(volume @ medium.recombination(n * unit) / unit),
+        float(volume @ (flux * medium.gain(n * unit))),
+        float(volume @ (escape * n)),
+        *(float(volume @ term / unit) for term in terms),
     )
 
 
-def _diffusion(cells: int, width: float, diffusion: float, velocities):
+def _transport(diffusion, edge_velocity) -> tuple[np.ndarray, np.ndarray]:
+    """Return the coefficients along x and y, and the velocities at the ends of both."""
+    spreads = np.array(diffusion, dtype=float)
+    if spreads.shape not in ((), (2,)):
+        raise ValueError("diffusion must be one number or a pair (x, y)")
+    if not np.all(np.isfinite(spreads) & (spreads > 0)):
+        raise ValueError("diffusion must be finite and positive")
+    velocity = np.array(edge_velocity, dtype=float)
+    if velocity.shape not in ((), (4,)):
+        raise ValueError("edge_velocity must be one number or four")
+    # Why: A comparison with NaN is false, so this rejects it too.
+    if not np.all(velocity >= 0):
+        raise ValueError("edge_velocity must be nonnegative")
+    return np.broadcast_to(spreads, 2), np.broadcast_to(velocity, 4).reshape(2, 2)
+
+
+def _diffusion(widths: np.ndarray, diffusion: float, velocities):
     """Return the exchange between cells along one side, and the loss at its ends."""
-    rate = diffusion / width**2
-    neighbors = np.full(cells, 2.0)
-    neighbors[[0, -1]] -= 1
-    if cells == 1:
-        neighbors[:] = 0
-    off = np.full(cells - 1, -rate)
-    matrix = sparse.diags([rate * neighbors, off, off], [0, 1, -1])
-    escape = np.zeros(cells)
+    speeds = 2 * diffusion / (widths[:-1] + widths[1:])
+    up, down = speeds / widths[:-1], speeds / widths[1:]
+    leaving = np.append(up, 0) + np.append(0, down)
+    matrix = sparse.diags([leaving, -up, -down], [0, 1, -1])
+    escape = np.zeros(len(widths))
     for end, velocity in zip((0, -1), velocities, strict=True):
         if velocity:
             # Why: Carriers cross half a cell before they reach the surface.
-            speed = 1 / (1 / velocity + width / (2 * diffusion))
-            escape[end] += speed / width
+            speed = 1 / (1 / velocity + widths[end] / (2 * diffusion))
+            escape[end] += speed / widths[end]
     return matrix, escape
+
+
+def _graded(cells: int, width: float, finest: float, ends) -> list[np.ndarray]:
+    """Return the widths of the parts of each cell that resolve the open ends.
+
+    ends says for both ends whether carriers leave there. The parts are finest at such
+    an end and grow with the distance from it. Cells far from it stay whole.
+    """
+
+    def parts(start):
+        steps: list[float] = []
+        reached = 0.0
+        while reached < width:
+            steps.append(finest + 0.25 * (start + reached))
+            reached += steps[-1]
+        return np.array(steps) * width / reached
+
+    result = []
+    for i in range(cells):
+        choices = [np.array([width])]
+        if ends[0]:
+            choices.append(parts(i * width))
+        if ends[1]:
+            choices.append(parts((cells - 1 - i) * width)[::-1])
+        result.append(max(choices, key=len))
+    return result
 
 
 def _density(value) -> np.ndarray:

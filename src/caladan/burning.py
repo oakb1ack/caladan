@@ -1,6 +1,6 @@
 """Spatial hole burning: one lasing mode in balance with the carrier map."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import partial
 
 import numpy as np
@@ -8,7 +8,7 @@ from numpy.typing import ArrayLike
 from scipy.constants import c, e, hbar
 from scipy.optimize import brentq
 
-from .carriers import CarrierMap, GainMedium, solve_carriers
+from .carriers import CarrierMap, GainMedium, _graded, _solve_cells, _transport
 from .coupling import Coupling
 from .finite import FiniteMode, _lengths, _rebin, _sections, solve_finite
 from .geometry import Structure
@@ -93,17 +93,48 @@ class _Cavity:
         self.area = self.sides[0] * self.sides[1] / (nx * ny)
         self.thickness = sum(x.thickness for x in self.structure.layers if x.active)
         self.confinement = _confinement(self.structure, self.reference)
+        self._split_sections()
+
+    def _split_sections(self) -> None:
+        """Choose the carrier cells, which resolve the sides where carriers leave."""
+        medium, cells = self.medium, self.current.shape[::-1]
+        # Why: Every carrier recombines at least at this rate, so no density is higher.
+        highest = self.current.max() * medium.lifetime / (e * self.thickness)
+        rate = medium.recombination(highest) / highest if highest else 1
+        spreads, velocities = _transport(self.diffusion, self.edge_velocity)
+        self.widths, self.shares, self.owners = [], [], []
+        for count, side, spread, ends in zip(
+            cells, self.sides, spreads, velocities > 0, strict=True
+        ):
+            # Why: Light shortens the decay length near a side, so leave room for it.
+            finest = np.sqrt(spread / rate) / 20
+            parts = _graded(count, side / count, finest, ends)
+            widths = np.concatenate(parts)
+            owner = np.repeat(np.arange(count), [len(part) for part in parts])
+            self.widths.append(widths)
+            self.owners.append(owner)
+            shares = (owner == np.arange(count)[:, None]) * widths * count / side
+            self.shares.append(shares)
+
+    def _spread(self, values):
+        """Give every carrier cell the value of its section."""
+        return values[np.ix_(self.owners[1], self.owners[0])]
+
+    def _average(self, values):
+        """Average a map of the carrier cells over the sections."""
+        return self.shares[1] @ values @ self.shares[0].T
 
     def carriers(self, scale, light=0.0) -> CarrierMap:
         """Solve the carriers for a map of the photons per second and width."""
-        return solve_carriers(
+        light = np.broadcast_to(light, self.current.shape)
+        return _solve_cells(
             self.medium,
-            scale * self.current,
-            self.sides,
+            scale * self._spread(self.current),
+            self.widths,
             self.thickness,
             self.diffusion,
-            flux=self.confinement / self.thickness * light,
-            edge_velocity=self.edge_velocity,
+            self.confinement / self.thickness * self._spread(light),
+            self.edge_velocity,
         )
 
     def total(self, scale) -> float:
@@ -115,7 +146,7 @@ class _Cavity:
         detuning, loss = self.medium.maps(
             carriers.density, self.confinement, wavelength
         )
-        return {"detuning": detuning, "loss": loss}
+        return {"detuning": self._average(detuning), "loss": self._average(loss)}
 
     def settings(self, carriers):
         """Return the arguments that solve_finite and solve_lasing share."""
@@ -219,7 +250,7 @@ def _operate(cavity: _Cavity, scale: float, count: int, start=None):
     return OperatingPoint(
         cavity.total(scale),
         mode,
-        carriers,
+        replace(carriers, density=cavity._average(carriers.density)),
         photon * light * mode.upward_loss,
         photon * light * mode.downward_loss,
         tuple(others[:count]),
@@ -253,9 +284,9 @@ def solve_operating_point(
     layers of the cavity. It is averaged over the sections. The other arguments are
     those of solve_lasing and solve_carriers. count is the number of rivals.
 
-    The carriers have one density in each section. Sections are usually much wider than
-    the diffusion length, so the loss through edge_velocity comes out too low, by about
-    seven times for absorbing sides and 28 sections across 300 µm.
+    Near a side with an edge_velocity the carriers are solved on finer cells than the
+    sections, because they spread over about 1 µm. carriers.density is their average
+    over each section. The density is not resolved at the edge of an electrode.
 
     Without start, the mode with the lowest loss before depletion lases. Give the
     operating point at a slightly lower current as start to follow the same mode.
