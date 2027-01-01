@@ -74,9 +74,9 @@ class _Cavity:
     length: float | tuple[float, float]
     medium: GainMedium
     current_density: ArrayLike
-    diffusion: float
+    diffusion: float | tuple[float, float]
     reflectivity: complex | tuple[complex, ...]
-    edge_velocity: float
+    edge_velocity: float | tuple[float, ...]
     sections: int | tuple[int, int]
 
     def __post_init__(self) -> None:
@@ -239,10 +239,10 @@ def solve_operating_point(
     length: float | tuple[float, float],
     medium: GainMedium,
     current_density: ArrayLike,
-    diffusion: float,
+    diffusion: float | tuple[float, float],
     *,
     reflectivity: complex | tuple[complex, ...] = 0,
-    edge_velocity: float = 0.0,
+    edge_velocity: float | tuple[float, ...] = 0.0,
     sections: int | tuple[int, int] = 28,
     count: int = 1,
     start: OperatingPoint | None = None,
@@ -252,6 +252,10 @@ def solve_operating_point(
     current_density (A/m²) is a map [y, x] of the current that reaches the active
     layers of the cavity. It is averaged over the sections. The other arguments are
     those of solve_lasing and solve_carriers. count is the number of rivals.
+
+    The carriers have one density in each section. Sections are usually much wider than
+    the diffusion length, so the loss through edge_velocity comes out too low, by about
+    seven times for absorbing sides and 28 sections across 300 µm.
 
     Without start, the mode with the lowest loss before depletion lases. Give the
     operating point at a slightly lower current as start to follow the same mode.
@@ -284,10 +288,10 @@ def solve_mode_limit(
     length: float | tuple[float, float],
     medium: GainMedium,
     current_density: ArrayLike,
-    diffusion: float,
+    diffusion: float | tuple[float, float],
     *,
     reflectivity: complex | tuple[complex, ...] = 0,
-    edge_velocity: float = 0.0,
+    edge_velocity: float | tuple[float, ...] = 0.0,
     sections: int | tuple[int, int] = 28,
 ) -> ModeLimit:
     """Raise the current until a second mode reaches threshold.

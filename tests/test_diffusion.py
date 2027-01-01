@@ -76,6 +76,121 @@ class DiffusionTests(unittest.TestCase):
                 self.assert_conserved(result)
                 self.assertEqual(result.escaped > 0, velocity > 0)
 
+    def test_different_velocities_on_opposite_sides(self):
+        length, density = 6 * SPREAD, 1e7
+        plateau = density * LINEAR.lifetime / (e * THICKNESS)
+        width = length / SPREAD
+        # Why: In units of SPREAD and of D/SPREAD, velocity v gives n' = v n at the
+        # Why: left side and n' = -v n at the right one.
+        for left, right in ((0, 500.0), (200.0, 3000.0), (math.inf, 0), (0, math.inf)):
+            a, b = (min(v * SPREAD / DIFFUSION, 1e12) for v in (left, right))
+            sinh, cosh = math.sinh(width), math.cosh(width)
+            matrix = [[-a, 1], [sinh + b * cosh, cosh + b * sinh]]
+            even, odd = np.linalg.solve(matrix, [a, -b])
+            leaving = odd - (even * sinh + odd * cosh)
+            errors = []
+            for cells in (200, 400, 800):
+                x = (np.arange(cells) + 0.5) / cells * width
+                expected = 1 + even * np.cosh(x) + odd * np.sinh(x)
+                current = np.full((1, cells), density)
+                sides = (length, 1.0)
+                along_x = solve(
+                    current, sides, LINEAR, edge_velocity=(left, right, 0, 0)
+                )
+                along_y = solve(
+                    current.T, sides[::-1], LINEAR, edge_velocity=(0, 0, left, right)
+                )
+                np.testing.assert_allclose(
+                    along_y.density.T, along_x.density, rtol=1e-9
+                )
+                self.assert_conserved(along_x)
+                self.assert_conserved(along_y)
+                errors.append(
+                    [
+                        abs(along_x.density[0] / plateau - expected).max(),
+                        abs(along_x.escaped / along_x.injected * width - leaving),
+                        abs(
+                            along_x.recombined / along_x.injected * width
+                            - (width - leaving)
+                        ),
+                    ]
+                )
+            with self.subTest(left=left, right=right):
+                self.assertLess(np.max(errors[-1]), 1e-4)
+                ratios = np.divide(errors[:-1], errors[1:])
+                np.testing.assert_allclose(ratios, 4, atol=0.15)
+
+    def test_diffusion_that_differs_between_axes(self):
+        # Reference: Between closed sides, a source of cos(px) cos(qy) gives a density
+        # Reference: of the same shape, divided by 1 + (Dx p² + Dy q²) τ.
+        sides, density = (30e-6, 20e-6), 1e7
+        spreads = (4e-3, 5e-4)
+        p, q = (math.pi * m / side for m, side in zip((1, 2), sides, strict=True))
+        plateau = density * LINEAR.lifetime / (e * THICKNESS)
+
+        def spread(current, sides, diffusion):
+            return cal.solve_carriers(LINEAR, current, sides, THICKNESS, diffusion)
+
+        errors = []
+        for columns, rows in ((24, 32), (48, 64), (96, 128)):
+            x = (np.arange(columns) + 0.5) / columns * sides[0]
+            y = (np.arange(rows) + 0.5) / rows * sides[1]
+            error = []
+            for a, b in ((p, 0), (0, q), (p, q)):
+                shape = np.outer(np.cos(b * y), np.cos(a * x))
+                current = density * (1 + 0.5 * shape)
+                result = spread(current, sides, spreads)
+                self.assert_conserved(result)
+                turned = spread(current.T, sides[::-1], spreads[::-1])
+                np.testing.assert_allclose(turned.density.T, result.density, rtol=1e-9)
+                rate = 1 + (spreads[0] * a**2 + spreads[1] * b**2) * LINEAR.lifetime
+                expected = 1 + 0.5 * shape / rate
+                error.append(abs(result.density / plateau - expected).max())
+            errors.append(error)
+        self.assertLess(max(errors[-1]), 1e-4)
+        ratios = np.divide(errors[:-1], errors[1:])
+        np.testing.assert_allclose(ratios, 4, atol=0.1)
+
+    def test_flux_to_a_side_uses_the_coefficient_across_it(self):
+        length, density, cells = 6 * SPREAD, 1e7, 400
+        fast = 4 * DIFFUSION
+        sides, velocity = (length, 1.0), (500.0, 500.0, 0, 0)
+        current = np.full((1, cells), density)
+        wide = cal.solve_carriers(
+            LINEAR,
+            current,
+            sides,
+            THICKNESS,
+            (fast, DIFFUSION),
+            edge_velocity=velocity,
+        )
+        # Reference: The slab solution of test_surface_recombination.
+        spread = 2 * SPREAD
+        half = length / 2 / spread
+        ratio = fast / spread / 500.0
+        lost = math.sinh(half) / (math.cosh(half) + ratio * math.sinh(half)) / half
+        self.assertAlmostEqual(wide.escaped / wide.injected / lost, 1, delta=1e-4)
+        self.assert_conserved(wide)
+
+    def test_equal_coefficients_match_one_number(self):
+        current = np.random.default_rng(0).uniform(0, 1e7, (7, 5))
+        one, two = (
+            cal.solve_carriers(
+                WENZEL_2025, current, (3e-5, 2e-5), THICKNESS, d, edge_velocity=500.0
+            )
+            for d in (DIFFUSION, (DIFFUSION, DIFFUSION))
+        )
+        np.testing.assert_array_equal(one.density, two.density)
+        self.assertEqual(one.escaped, two.escaped)
+
+    def test_equal_velocities_match_one_number(self):
+        current = np.random.default_rng(0).uniform(0, 1e7, (7, 5))
+        for velocity in (0.0, 500.0, math.inf):
+            one = solve(current, (3e-5, 2e-5), edge_velocity=velocity)
+            four = solve(current, (3e-5, 2e-5), edge_velocity=(velocity,) * 4)
+            np.testing.assert_array_equal(one.density, four.density)
+            self.assertEqual(one.escaped, four.escaped)
+
     def test_uniform_pumping_matches_the_rate_equation(self):
         density = np.array([[3e24]])
         current = e * THICKNESS * WENZEL_2025.recombination(density)
@@ -197,13 +312,14 @@ class DiffusionTests(unittest.TestCase):
                 solve(bad, 1e-4)
         with self.assertRaisesRegex(ValueError, "flux"):
             solve(good, 1e-4, flux=-1)
-        for bad in (-1, np.nan):
+        for bad in (-1, np.nan, (0, 0, -1, 0), (0, 0, np.nan, 0), (0, 0), [[0] * 4]):
             with self.assertRaisesRegex(ValueError, "edge_velocity"):
                 solve(good, 1e-4, edge_velocity=bad)
         with self.assertRaisesRegex(ValueError, "confinement"):
             WENZEL_2025.maps(1e24, -0.01, 1e-6)
-        with self.assertRaisesRegex(ValueError, "diffusion"):
-            cal.solve_carriers(WENZEL_2025, good, 1e-4, THICKNESS, 0)
+        for bad in (0, math.inf, math.nan, (1e-3, 0), (1e-3, -1), (1e-3,), (1, 1, 1)):
+            with self.assertRaisesRegex(ValueError, "diffusion"):
+                cal.solve_carriers(WENZEL_2025, good, 1e-4, THICKNESS, bad)
 
 
 if __name__ == "__main__":
