@@ -33,6 +33,7 @@
 | `python examples/circular_polarization.py` | Sign of S3 on both surfaces. |
 | `python examples/polarization_winding.py` | Turns of the polarization axis. |
 | `python examples/refraction.py` | Collection with refraction. |
+| `python examples/fiber_coupling.py` | Coupling into a Gaussian mode. |
 
 ## Estimate threshold and output
 
