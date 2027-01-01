@@ -74,6 +74,73 @@ class HoleBurningTests(unittest.TestCase):
         self.assertEqual(len(point.rivals), 2)
         self.assertLess(point.margin, point.rivals[1].power_loss)
 
+    def test_carriers_balance_with_different_sides(self):
+        velocities, diffusion = (0, 300.0, 5e3, np.inf), (4e-3, 1e-3)
+        rows, columns = np.mgrid[0:1:40j, 0:1:40j]
+        current = 1.2e7 * (np.hypot(rows - 0.4, columns - 0.45) < 0.5)
+        sides, sections = np.array([LENGTH, 1.2 * LENGTH]), np.array([20, 24])
+        point = cal.solve_operating_point(
+            *self.arguments(tuple(sides), current, diffusion),
+            edge_velocity=velocities,
+            sections=tuple(sections),
+        )
+        carriers = point.carriers
+        self.assertGreater(point.output, 0)
+        self.assertGreater(carriers.escaped, 0)
+        lost = carriers.recombined + carriers.stimulated + carriers.escaped
+        self.assertAlmostEqual(lost / carriers.injected, 1, delta=1e-8)
+        self.assertAlmostEqual(e * carriers.injected / point.current, 1, delta=1e-9)
+        # Why: Carriers cross half a cell and then the surface, one after the other.
+        dx, dy = sides / sections
+        density = carriers.density
+        lines = (density[:, 0], density[:, -1], density[0], density[-1])
+        across, along = (dx, dx, dy, dy), (dy, dy, dx, dx)
+        spreads = np.repeat(diffusion, 2)
+        with np.errstate(divide="ignore"):
+            delay = 1 / np.array(velocities) + np.array(across) / 2 / spreads
+        expected = sum(
+            line.sum() * width * 5e-9 / time
+            for line, width, time in zip(lines, along, delay, strict=True)
+        )
+        self.assertAlmostEqual(carriers.escaped / expected, 1, delta=1e-9)
+
+    def test_exchanged_axes(self):
+        # Why: The triangle is symmetric about its diagonal, so only the cavity changes.
+        swap = [2, 3, 0, 1]
+        total = self.coupling.total
+        np.testing.assert_allclose(total[np.ix_(swap, swap)], total, rtol=1e-9)
+        rows, columns = np.mgrid[0:1:40j, 0:1:40j]
+        current = 1.2e7 * (np.hypot(rows - 0.35, columns - 0.45) < 0.5)
+        first, second = (
+            cal.solve_operating_point(
+                *self.arguments(sides, pump, diffusion),
+                edge_velocity=velocities,
+                sections=sections,
+            )
+            for sides, pump, diffusion, velocities, sections in (
+                (
+                    (LENGTH, 1.2 * LENGTH),
+                    current,
+                    (4e-3, 1e-3),
+                    (0, 300.0, 5e3, np.inf),
+                    (20, 24),
+                ),
+                (
+                    (1.2 * LENGTH, LENGTH),
+                    current.T,
+                    (1e-3, 4e-3),
+                    (5e3, np.inf, 0, 300.0),
+                    (24, 20),
+                ),
+            )
+        )
+        self.assertGreater(first.output, 0)
+        self.assertAlmostEqual(second.output / first.output, 1, delta=1e-5)
+        self.assertAlmostEqual(second.margin / first.margin, 1, delta=1e-5)
+        np.testing.assert_allclose(
+            second.carriers.density.T, first.carriers.density, rtol=1e-4
+        )
+
     def test_below_threshold(self):
         point = cal.solve_operating_point(
             *self.arguments(LENGTH, UNIFORM / 6, 1e-3), sections=20

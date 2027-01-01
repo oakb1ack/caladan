@@ -4,6 +4,7 @@ from dataclasses import dataclass
 from functools import partial
 
 import numpy as np
+from numpy.typing import ArrayLike
 from scipy.constants import c, e, hbar
 from scipy.optimize import brentq
 
@@ -63,42 +64,35 @@ class ModeLimit:
     found: bool
 
 
+@dataclass(eq=False)
 class _Cavity:
     """Everything that stays the same while the current changes."""
 
-    def __init__(
-        self,
-        structure,
-        reference,
-        coupling,
-        length,
-        medium,
-        current_density,
-        diffusion,
-        reflectivity,
-        edge_velocity,
-        sections,
-    ):
-        _reject_gain(structure)
-        _require_wavenumber(reference, coupling.wavenumber)
-        _require_structure(reference, structure)
-        nx, ny = _sections(sections, 20)
-        current = np.asarray(current_density, dtype=float)
+    structure: Structure
+    reference: BraggReference
+    coupling: Coupling
+    length: float | tuple[float, float]
+    medium: GainMedium
+    current_density: ArrayLike
+    diffusion: float | tuple[float, float]
+    reflectivity: complex | tuple[complex, ...]
+    edge_velocity: float | tuple[float, ...]
+    sections: int | tuple[int, int]
+
+    def __post_init__(self) -> None:
+        _reject_gain(self.structure)
+        _require_wavenumber(self.reference, self.coupling.wavenumber)
+        _require_structure(self.reference, self.structure)
+        self.sections = nx, ny = _sections(self.sections, 20)
+        current = np.asarray(self.current_density, dtype=float)
         if current.ndim != 2 or not current.size:
             raise ValueError("current_density must be a map [y, x]")
         rows, columns = (_rebin(*n) for n in zip(current.shape, (ny, nx), strict=True))
         self.current = rows @ current @ columns.T
-        self.sides = _lengths(length)
-        self.length = length
-        self.sections = (nx, ny)
+        self.sides = _lengths(self.length)
         self.area = self.sides[0] * self.sides[1] / (nx * ny)
-        self.coupling = coupling
-        self.medium = medium
-        self.diffusion = diffusion
-        self.reflectivity = reflectivity
-        self.edge_velocity = edge_velocity
-        self.thickness = sum(x.thickness for x in structure.layers if x.active)
-        self.confinement = _confinement(structure, reference)
+        self.thickness = sum(x.thickness for x in self.structure.layers if x.active)
+        self.confinement = _confinement(self.structure, self.reference)
 
     def carriers(self, scale, light=0.0) -> CarrierMap:
         """Solve the carriers for a map of the photons per second and width."""
@@ -117,21 +111,25 @@ class _Cavity:
         return float(scale * self.current.sum() * self.area)
 
     def maps(self, carriers):
-        wavelength = 2 * np.pi / self.coupling.wavenumber
+        wavelength = 2 * np.pi / (self.reference.omega / c)
         detuning, loss = self.medium.maps(
             carriers.density, self.confinement, wavelength
         )
         return {"detuning": detuning, "loss": loss}
 
+    def settings(self, carriers):
+        """Return the arguments that solve_finite and solve_lasing share."""
+        edges = {"sections": self.sections, "reflectivity": self.reflectivity}
+        return edges | self.maps(carriers)
+
     def modes(self, carriers, count):
-        return solve_lasing(
-            self.coupling,
-            self.length,
-            count=count,
-            sections=self.sections,
-            reflectivity=self.reflectivity,
-            **self.maps(carriers),
-        ).modes
+        """Return the modes with the lowest net loss."""
+        settings = self.settings(carriers)
+        return solve_lasing(self.coupling, self.length, count=count, **settings).modes
+
+    def unlit(self, scale) -> FiniteMode:
+        """Return the mode with the lowest net loss before any light depletes gain."""
+        return self.modes(self.carriers(scale), 2)[0]
 
     def shape(self, mode):
         """Return the intensity of a mode with a unit integral over the cavity."""
@@ -179,11 +177,9 @@ def _balance(cavity: _Cavity, scale: float, mode: FiniteMode, light: float):
         candidates = solve_finite(
             cavity.coupling,
             cavity.length,
-            sections=cavity.sections,
             target=value(light) * mode.scale,
             count=4,
-            reflectivity=cavity.reflectivity,
-            **cavity.maps(carriers),
+            **cavity.settings(carriers),
         )
         mode = max(candidates, key=partial(_overlap, second=mode))
         change = cavity.shape(mode) - shape
@@ -214,7 +210,7 @@ def _operate(cavity: _Cavity, scale: float, count: int, start=None):
     """Return the operating point, starting from another one if given."""
     photon = hbar * c * cavity.coupling.wavenumber
     if start is None:
-        mode, light = cavity.modes(cavity.carriers(scale), 2)[0], 0.0
+        mode, light = cavity.unlit(scale), 0.0
     else:
         mode = start.mode
         light = start.output / (photon * mode.surface_loss)
@@ -242,11 +238,11 @@ def solve_operating_point(
     coupling: Coupling,
     length: float | tuple[float, float],
     medium: GainMedium,
-    current_density,
-    diffusion: float,
+    current_density: ArrayLike,
+    diffusion: float | tuple[float, float],
     *,
     reflectivity: complex | tuple[complex, ...] = 0,
-    edge_velocity: float = 0.0,
+    edge_velocity: float | tuple[float, ...] = 0.0,
     sections: int | tuple[int, int] = 28,
     count: int = 1,
     start: OperatingPoint | None = None,
@@ -256,6 +252,10 @@ def solve_operating_point(
     current_density (A/m²) is a map [y, x] of the current that reaches the active
     layers of the cavity. It is averaged over the sections. The other arguments are
     those of solve_lasing and solve_carriers. count is the number of rivals.
+
+    The carriers have one density in each section. Sections are usually much wider than
+    the diffusion length, so the loss through edge_velocity comes out too low, by about
+    seven times for absorbing sides and 28 sections across 300 µm.
 
     Without start, the mode with the lowest loss before depletion lases. Give the
     operating point at a slightly lower current as start to follow the same mode.
@@ -287,11 +287,11 @@ def solve_mode_limit(
     coupling: Coupling,
     length: float | tuple[float, float],
     medium: GainMedium,
-    current_density,
-    diffusion: float,
+    current_density: ArrayLike,
+    diffusion: float | tuple[float, float],
     *,
     reflectivity: complex | tuple[complex, ...] = 0,
-    edge_velocity: float = 0.0,
+    edge_velocity: float | tuple[float, ...] = 0.0,
     sections: int | tuple[int, int] = 28,
 ) -> ModeLimit:
     """Raise the current until a second mode reaches threshold.
@@ -314,12 +314,12 @@ def solve_mode_limit(
         sections,
     )
 
-    def unlit(scale):
-        return cavity.modes(cavity.carriers(scale), 2)[0].power_loss
+    def loss(scale):
+        return cavity.unlit(scale).power_loss
 
-    if unlit(1.0) >= 0:
+    if loss(1.0) >= 0:
         raise ValueError("no mode reaches threshold at the largest current")
-    first = brentq(unlit, 0, 1, xtol=1e-9, rtol=2e-4)
+    first = brentq(loss, 0, 1, xtol=1e-9, rtol=2e-4)
     points: list[OperatingPoint] = []
     scale, step = first, 0.01
     while scale < 1:

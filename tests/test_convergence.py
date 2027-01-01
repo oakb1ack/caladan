@@ -1,10 +1,12 @@
 import math
 import unittest
+import warnings
 from unittest import mock
 
 import caladan as cal
 from benchmarks.liang_2012.device import structure
 from caladan import convergence
+from examples.design import device
 
 
 class ConvergenceTests(unittest.TestCase):
@@ -64,6 +66,15 @@ class ConvergenceTests(unittest.TestCase):
             )
             self.assertAlmostEqual(study.margin[2], modes.margin, delta=1e-3)
         self.assertIn("sections   20, 28, 40", str(report))
+
+    def test_default_grid_follows_the_lasing_mode(self):
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore")
+            report = cal.check_convergence(device(0.2), 300e-6)
+        self.assertGreater(report.sections.values[1], 28)
+        # Reference: The dense spectrum in test_lasing.py.
+        for loss in report.sections.power_loss:
+            self.assertAlmostEqual(loss / 1378, 1, delta=0.02)
 
     def test_estimate(self):
         def study(*values):

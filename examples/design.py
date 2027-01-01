@@ -47,7 +47,7 @@ class Design(NamedTuple):
     width_deg: float
 
 
-def sweep(fills, sides, *, cutoff=None, sections=28):
+def sweep(fills, sides, *, cutoff=None, sections=None):
     for fill in fills:
         structure = device(fill)
         reference = cal.solve_bragg(structure)
@@ -137,12 +137,12 @@ def main():
     if args.full:
         print(cal.check_convergence(device(choice.fill), choice.side_um * 1e-6))
         print(f"Wider FWHM (degrees) at the selected point: {choice.width_deg:.4f}")
-        for cutoff, sections in ((20, 28), (40, 28), (None, 40)):
+        for cutoff, sections in ((20, None), (40, None), (None, 40)):
             (refined,) = sweep(
                 [choice.fill], [choice.side_um], cutoff=cutoff, sections=sections
             )
             print(
-                f"  cutoff {cutoff or 'auto'}, {sections} sections: {refined.width_deg:.4f}"
+                f"  cutoff {cutoff or 'auto'}, {sections or 'auto'} sections: {refined.width_deg:.4f}"
             )
     if args.plot:
         plot(rows, fills, choice, args.plot)

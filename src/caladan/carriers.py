@@ -2,8 +2,10 @@
 
 import math
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
+from numpy.typing import ArrayLike
 from scipy import sparse
 from scipy.constants import e
 from scipy.sparse.linalg import splu
@@ -53,13 +55,13 @@ class GainMedium:
             raise ValueError("henry must be finite")
 
     # Reference: Wenzel et al., IEEE JQE 61(1), 2025, Eqs. 65, 66, 68, 70 and 72.
-    def gain(self, density):
+    def gain(self, density: ArrayLike) -> Any:
         """Power gain of the layer in inverse metres, without free-carrier loss."""
         ratio = np.maximum(_density(density), self.gain_clamp)
         scale = self.differential_gain * self.transparency_density
         return scale * np.log(ratio / self.transparency_density)
 
-    def density(self, gain):
+    def density(self, gain: ArrayLike) -> Any:
         """Carrier density that gives a gain, in m⁻³. The inverse of gain."""
         gain = np.asarray(gain, dtype=float)
         # Why: Every density below the clamp has the same gain.
@@ -68,11 +70,11 @@ class GainMedium:
         scale = self.differential_gain * self.transparency_density
         return self.transparency_density * np.exp(gain / scale)
 
-    def absorption(self, density):
+    def absorption(self, density: ArrayLike) -> Any:
         """Free-carrier absorption of the layer in inverse metres."""
         return self.absorption_cross_section * _density(density)
 
-    def index_change(self, density, wavelength: float):
+    def index_change(self, density: ArrayLike, wavelength: float) -> Any:
         """Complex change of the refractive index at a vacuum wavelength in metres.
 
         In the exp(-iωt) convention the imaginary part is negative for net gain. Add
@@ -87,7 +89,7 @@ class GainMedium:
         real = -scale * np.sqrt(ratio * self.transparency_density)
         return real - 0.5j * (self.gain(density) - self.absorption(density)) / k
 
-    def spontaneous(self, density):
+    def spontaneous(self, density: ArrayLike) -> Any:
         """Spontaneous emission into a guided wave per length, in inverse metres.
 
         It approaches the gain at high density.
@@ -96,7 +98,9 @@ class GainMedium:
         scale = self.differential_gain * self.transparency_density
         return scale * np.log1p(ratio**2) / 2
 
-    def maps(self, density, confinement: float, wavelength: float):
+    def maps(
+        self, density: ArrayLike, confinement: float, wavelength: float
+    ) -> tuple[Any, Any]:
         """Return the detuning and loss maps for solve_finite and solve_lasing.
 
         confinement is that of solve_threshold_gain, and wavelength the one in
@@ -108,11 +112,11 @@ class GainMedium:
         shift = -math.tau / wavelength * change
         return shift.real, -2 * shift.imag
 
-    def recombination(self, density):
+    def recombination(self, density: ArrayLike) -> Any:
         """Carriers lost without stimulated emission, in m⁻³ s⁻¹."""
         return sum(self.recombination_terms(density))
 
-    def recombination_terms(self, density):
+    def recombination_terms(self, density: ArrayLike) -> tuple[Any, Any, Any]:
         """Defect, radiative and Auger recombination, each in m⁻³ s⁻¹.
 
         These are density / lifetime, radiative · density² and auger · density³. They
@@ -148,13 +152,13 @@ class CarrierMap:
 
 def solve_carriers(
     medium: GainMedium,
-    current_density,
+    current_density: ArrayLike,
     length: float | tuple[float, float],
     thickness: float,
-    diffusion: float,
+    diffusion: float | tuple[float, float],
     *,
-    flux=0.0,
-    edge_velocity: float = 0.0,
+    flux: ArrayLike = 0.0,
+    edge_velocity: float | tuple[float, ...] = 0.0,
 ) -> CarrierMap:
     """Solve the diffusion of carriers in the active layers for a current map.
 
@@ -162,17 +166,25 @@ def solve_carriers(
     covers a square of side length or a rectangle (x, y) in metres. To let carriers
     spread beyond an electrode, include the area around it with zero current.
     thickness is that of all active layers together. diffusion is the ambipolar
-    coefficient in m²/s.
+    coefficient in m²/s, or a pair (x, y) if carriers spread faster along one axis.
 
     flux is a map of photons per area and second. Stimulated emission takes flux
     times gain per volume. Where the gain is negative, light creates carriers.
 
-    edge_velocity (m/s) is the surface recombination velocity at the four sides. Zero
-    is a side that carriers cannot pass. Infinity keeps the density there at zero.
+    edge_velocity (m/s) is the surface recombination velocity, for all sides or for
+    the left, right, lower and upper one, the order of reflectivity in solve_finite.
+    Zero is a side that carriers cannot pass. Infinity keeps the density there at zero.
+    The loss at a side converges only once the cells are narrower than the diffusion
+    length, often about 1 µm. Wider cells underestimate it.
     """
     sides = _lengths(length)
     _positive(thickness, "thickness")
-    _positive(diffusion, "diffusion")
+    spreads = np.array(diffusion, dtype=float)
+    if spreads.shape not in ((), (2,)):
+        raise ValueError("diffusion must be one number or a pair (x, y)")
+    if not np.all(np.isfinite(spreads) & (spreads > 0)):
+        raise ValueError("diffusion must be finite and positive")
+    spread_x, spread_y = np.broadcast_to(spreads, 2)
     current = np.array(current_density, dtype=float)
     if current.ndim != 2 or not current.size:
         raise ValueError("current_density must be a map [y, x]")
@@ -180,18 +192,21 @@ def solve_carriers(
     for name, value in (("current_density", current), ("flux", flux)):
         if not np.all(np.isfinite(value) & (value >= 0)):
             raise ValueError(f"{name} must be finite and nonnegative")
-    if not edge_velocity >= 0:
+    velocity = np.array(edge_velocity, dtype=float)
+    if velocity.shape not in ((), (4,)):
+        raise ValueError("edge_velocity must be one number or four")
+    # Why: A comparison with NaN is false, so this rejects it too.
+    if not np.all(velocity >= 0):
         raise ValueError("edge_velocity must be nonnegative")
+    across_x, across_y = np.broadcast_to(velocity, 4).reshape(2, 2)
 
     # Why: In units of the transparency density, every term is a rate per volume.
     unit = medium.transparency_density
     pumped = current.ravel() / (e * thickness * unit)
     flux = flux.ravel() / unit
     rows, columns = current.shape
-    along_x, escape_x = _diffusion(
-        columns, sides[0] / columns, diffusion, edge_velocity
-    )
-    along_y, escape_y = _diffusion(rows, sides[1] / rows, diffusion, edge_velocity)
+    along_x, escape_x = _diffusion(columns, sides[0] / columns, spread_x, across_x)
+    along_y, escape_y = _diffusion(rows, sides[1] / rows, spread_y, across_y)
     escape = np.add.outer(escape_y, escape_x).ravel()
     spread = sparse.kronsum(along_x, along_y, format="csc") + sparse.diags(escape)
 
@@ -236,7 +251,7 @@ def solve_carriers(
     )
 
 
-def _diffusion(cells: int, width: float, diffusion: float, velocity: float):
+def _diffusion(cells: int, width: float, diffusion: float, velocities):
     """Return the exchange between cells along one side, and the loss at its ends."""
     rate = diffusion / width**2
     neighbors = np.full(cells, 2.0)
@@ -246,11 +261,11 @@ def _diffusion(cells: int, width: float, diffusion: float, velocity: float):
     off = np.full(cells - 1, -rate)
     matrix = sparse.diags([rate * neighbors, off, off], [0, 1, -1])
     escape = np.zeros(cells)
-    if velocity:
-        # Why: Carriers cross half a cell before they reach the surface.
-        speed = 1 / (1 / velocity + width / (2 * diffusion))
-        escape[0] += speed / width
-        escape[-1] += speed / width
+    for end, velocity in zip((0, -1), velocities, strict=True):
+        if velocity:
+            # Why: Carriers cross half a cell before they reach the surface.
+            speed = 1 / (1 / velocity + width / (2 * diffusion))
+            escape[end] += speed / width
     return matrix, escape
 
 

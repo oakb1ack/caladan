@@ -3,6 +3,7 @@
 import math
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 from scipy.constants import c
@@ -40,7 +41,7 @@ def solve_sensitivities(
     modes: Sequence[PeriodicMode | FiniteMode],
     *,
     step: float,
-    **settings,
+    **settings: Any,
 ) -> tuple[Sensitivity, ...]:
     """Differentiate modes of device(value) with respect to value.
 

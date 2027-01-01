@@ -224,6 +224,28 @@ dependencies = ["ignored"]
         self.assertIn(":6: none.md", errors[0])
         self.assertIn(":7: b.md#none", errors[1])
 
+    def test_public_functions_need_types(self):
+        source = (
+            "def a(x: int, *, y) -> int: ...\n"
+            "def b(x: int): ...\n"
+            "def _c(x): ...\n"
+            "class D:\n"
+            "    def e(self, z) -> int: ...\n"
+            "    def _f(self, z): ...\n"
+            "class _G:\n"
+            "    def h(self, z): ...\n"
+            "def i(x: int) -> int:\n"
+            "    def inner(y): ...\n"
+        )
+        self.assertEqual(
+            self.messages(lint.untyped, source),
+            [
+                "give a types for y",
+                "give b types for the result",
+                "give e types for z",
+            ],
+        )
+
     def test_page_limits(self):
         for name, limit in (
             ("README.md", 500),

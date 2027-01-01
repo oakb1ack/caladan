@@ -2,10 +2,11 @@
 
 import math
 import warnings
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cache
 
 import numpy as np
+from numpy.typing import ArrayLike
 from scipy.constants import c
 from scipy.integrate import trapezoid
 from scipy.interpolate import RectBivariateSpline
@@ -225,6 +226,102 @@ class FarField:
         return Stokes(
             *(np.asarray(self._cone(self.peak * value, half_angle)) for value in values)
         )
+
+    def overlap(self, other: "FarField") -> complex:
+        """Normalized complex overlap with another field on the same angles.
+
+        This is the integral of other* · self over solid angle, with all three field
+        components, divided by the square roots of both powers in the window. The
+        squared magnitude is the share of the power in the window that couples into
+        other. It is at most one, and a common phase of either field leaves it
+        unchanged. Times power_fraction() it is the share of all the power that the
+        mode loses, provided that the window holds the whole field of other.
+
+        Both fields need the same surface, wavelength and medium, and positions
+        measured from the same point, so compare fields of the same cavity. See
+        gaussian for the mode of a fiber.
+        """
+        if self.surface != other.surface or not (
+            np.array_equal(self.theta_x, other.theta_x)
+            and np.array_equal(self.theta_y, other.theta_y)
+        ):
+            raise ValueError("both fields need the same angles and surface")
+        self._check_steps()
+        other._check_steps()
+        solid = self._solid()
+
+        def integral(values):
+            return trapezoid(trapezoid(values * solid, self.theta_x), self.theta_y)
+
+        powers = integral(self.intensity), integral(other.intensity)
+        for power in powers:
+            _positive(power, "power in the angle window")
+        product = sum(
+            theirs.conj() * ours
+            for theirs, ours in zip(
+                (other.x, other.y, other.z), (self.x, self.y, self.z), strict=True
+            )
+        )
+        return complex(integral(product) / math.sqrt(math.prod(powers)))
+
+    def gaussian(
+        self,
+        divergence: float,
+        *,
+        polarization: tuple[complex, complex] = (1, 0),
+        axis: tuple[float, float] = (0, 0),
+    ) -> "FarField":
+        """Gaussian beam with its waist at the center of the cavity, on the same angles.
+
+        divergence is the half-angle in radians where the intensity falls to exp(-2).
+        The waist radius is λ / (π sin(divergence)), with λ in the medium of the
+        angles. axis is the direction (theta_x, theta_y) of the beam in radians.
+
+        polarization holds the amplitudes along the axes u and v of stokes, which are
+        defined at the surface normal. The shortest rotation from the normal takes
+        them to each direction. Raise ValueError if the angle steps exceed half the
+        divergence, or if the window ends within twice the divergence of the axis.
+        Beyond that lies less than 0.1% of the power.
+        """
+        if not 0 < divergence < math.pi / 4:
+            raise ValueError("divergence must lie inside (0, pi/4)")
+        for angles, tilt in zip((self.theta_x, self.theta_y), axis, strict=True):
+            if not min(tilt - angles[0], angles[-1] - tilt) >= 2 * divergence:
+                raise ValueError("angle window is too narrow for this Gaussian beam")
+            if np.max(np.diff(angles)) > 0.501 * divergence:
+                raise ValueError("angle steps are too coarse for this Gaussian beam")
+        u, v = (complex(value) for value in polarization)
+        size = math.hypot(abs(u), abs(v))
+        _positive(size, "polarization")
+        sign = 1 if self.surface == "upper" else -1
+        tx, ty = np.tan(self.theta_x), np.tan(self.theta_y)[:, None]
+        cosine = 1 / np.sqrt(1 + tx**2 + ty**2)
+        x, y = tx * cosine, ty * cosine
+        slopes = math.tan(axis[0]), math.tan(axis[1])
+        length = math.hypot(1, *slopes)
+        away = (x - slopes[0] / length) ** 2 + (y - slopes[1] / length) ** 2
+        # Why: solve_far_field measures phases from the corner of the cavity, half a
+        # Why: length from its center. The length is a wavelength over resolution.
+        phase = math.pi * (x / self.resolution[0] + y / self.resolution[1])
+        scale = np.exp(-away / math.sin(divergence) ** 2 - 1j * phase) / size
+        along = x * u + sign * y * v
+        turn = along / (1 + cosine)
+        fields = np.array([u - x * turn, sign * v - y * turn, -sign * along]) * scale
+        ex, ey, ez = fields / math.sqrt(np.max(np.sum(abs(fields) ** 2, axis=0)))
+        spread = 1 / (math.tau * math.sin(divergence))
+        beam = FarField(
+            self.theta_x,
+            self.theta_y,
+            ex,
+            ey,
+            ez,
+            self.resolution,
+            1.0,
+            (spread, spread),
+            (0.0, 0.0),
+            self.surface,
+        )
+        return replace(beam, peak=1 / beam.power_fraction())
 
     def _cone(self, density, half_angle, axis=(0, 0)):
         x, y = axis
@@ -526,8 +623,8 @@ def _refract(emit, spectrum, qx, qy, k, outer, medium):
 
 def solve_far_field(
     mode: FiniteMode,
-    theta_x=None,
-    theta_y=None,
+    theta_x: ArrayLike | None = None,
+    theta_y: ArrayLike | None = None,
     *,
     surface: str = "upper",
     structure: Structure | None = None,
@@ -577,9 +674,9 @@ def solve_far_field(
     x, y = (math.tau / (k * medium * side) for side in sides)
     resolution = x, y
     automatic = _grid(near, resolution)
-    theta_x = automatic[0] if theta_x is None else _angles(theta_x, "theta_x")
-    theta_y = automatic[1] if theta_y is None else _angles(theta_y, "theta_y")
-    tx, ty = np.tan(theta_x), np.tan(theta_y)
+    along_x = automatic[0] if theta_x is None else _angles(theta_x, "theta_x")
+    along_y = automatic[1] if theta_y is None else _angles(theta_y, "theta_y")
+    tx, ty = np.tan(along_x), np.tan(along_y)
     rise = 1 if upper else -1
     fields = np.empty((3, len(ty), len(tx)), complex)
     for i, slope in enumerate(ty):
@@ -629,8 +726,8 @@ def solve_far_field(
         covariance.append(float(slope) / math.tau)
     ex, ey, ez = fields / peak
     return FarField(
-        theta_x,
-        theta_y,
+        along_x,
+        along_y,
         ex,
         ey,
         ez,

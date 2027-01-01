@@ -188,7 +188,9 @@ def _solve(apply, right, tolerance, limit=200):
     room = 48 * width
     basis = np.empty((size, room), complex, order="F")
     basis[:, :width] = first
-    target, rotations, columns = corner, [], []
+    target = corner
+    rotations: list[np.ndarray] = []
+    columns: list[np.ndarray] = []
     for step in range(limit):
         end = (step + 1) * width
         known = basis[:, :end]
@@ -247,6 +249,8 @@ class _Scattering:
             lower=materials[0],
             upper=materials[-1],
         )
+        # Why: At these squared wavenumbers, light starts to leave through a cladding.
+        self.limits = [k**2 * materials[i].epsilon.real for i in (0, -1)]
         self.bound = [_bound(self.lossless, k, magnetic) for magnetic in (False, True)]
         self.profile = np.array(
             [self.films.project(i, partial(field, i)) for i in range(len(media))]
@@ -266,16 +270,12 @@ class _Scattering:
         pair = []
         for magnetic in (False, True):
             if radius == 1:
-                limits = [
-                    self.k**2 * m.epsilon.real
-                    for m in (self.lossless.lower, self.lossless.upper)
-                ]
                 pair.append(
                     _without_bound(
                         lambda s, m=magnetic: self._polarized(s, m, self.lossless)[0],
                         square,
                         self.bound[magnetic],
-                        limits,
+                        self.limits,
                     )
                 )
             else:
@@ -300,10 +300,10 @@ class _Scattering:
             length = math.hypot(x, y)
             x, y = (x / length, y / length) if length else (1, 0)
             frames = np.array([[-y, x, 0]]), np.array([[x, y, 0], [0, 0, 1]])
-            blocks[i, j] = sum(
-                np.einsum("ax,afmbgn,by->xfmygn", frame, value, frame, optimize=True)
-                for frame, value in zip(frames, pair, strict=True)
-            ).reshape(size, size)
+            for frame, value in zip(frames, pair, strict=True):
+                blocks[i, j] += np.einsum(
+                    "ax,afmbgn,by->xfmygn", frame, value, frame, optimize=True
+                ).reshape(size, size)
 
         # Why: The product of permittivity and field is a convolution over the orders.
         span = range(-2 * cutoff, 2 * cutoff + 1)
@@ -432,16 +432,12 @@ class _Scattering:
 
         if radius != 1:
             return [seen(square, m, self.exterior) for m in (False, True)]
-        limits = [
-            self.k**2 * m.epsilon.real
-            for m in (self.lossless.lower, self.lossless.upper)
-        ]
         return [
             _without_bound(
                 partial(seen, magnetic=m, guide=self.lossless),
                 square,
                 self.bound[m],
-                limits,
+                self.limits,
             )
             for m in (False, True)
         ]

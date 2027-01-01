@@ -1,6 +1,7 @@
 """GDSII export of the hole pattern of a finite cavity."""
 
 import math
+import os
 import struct
 from dataclasses import dataclass
 from pathlib import Path
@@ -29,7 +30,7 @@ MOST_REPEATS = 32767
 
 
 def write_gds(
-    path,
+    path: str | os.PathLike[str],
     structure: Structure,
     length: float | tuple[float, float],
     *,

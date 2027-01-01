@@ -4,8 +4,10 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass, replace
+from typing import Any
 
 import numpy as np
+from numpy.typing import ArrayLike
 
 from .geometry import Structure, _positive
 
@@ -238,7 +240,9 @@ def solve_stack(
     return StackResponse(below, replace(above, absorbed=above.absorbed[::-1]))
 
 
-def solve_source(structure: Structure, wavelength: float, z, source: float):
+def solve_source(
+    structure: Structure, wavelength: float, z: ArrayLike, source: float
+) -> Any:
     """Field at heights z of a uniform source plane inside the stack, in metres.
 
     This is the outgoing Green function of G'' + k²ε(z) G = -δ(z - source), with
